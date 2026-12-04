@@ -253,6 +253,7 @@ class InvoiceMemoResource extends Resource
             Tables\Columns\TextColumn::make('client_name')
                 ->label('Client')
                 ->getStateUsing(fn ($record) => $record->client_name)
+                ->description(fn ($record): ?string => filled($record->memo?->instansi_klien) ? $record->memo->instansi_klien : null)
                 ->searchable(query: function (Builder $query, string $search): Builder {
                     return $query->where(function (Builder $q) use ($search) {
                         $q->whereHas('memo', fn ($subQ) => $subQ->where('nama_klien', 'like', "%{$search}%")->orWhere('instansi_klien', 'like', "%{$search}%"))
@@ -700,6 +701,7 @@ class InvoiceMemoResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
+            ->with(['client', 'memo'])
             ->whereNotNull('memo_id')
             ->whereYear('created_at', date('Y'))
             ->latest('created_at');

@@ -868,6 +868,15 @@ class NeracaLajurPiutang extends Page implements HasTable
         ];
     }
 
+    public function getEntityLabel(): string
+    {
+        return match (strtolower((string) ($this->entity ?? 'all'))) {
+            'pt' => 'PT',
+            'kkp' => 'KKP',
+            default => 'Konsolidasi',
+        };
+    }
+
     public function getHeading(): string
     {
         $monthName = [
@@ -876,7 +885,7 @@ class NeracaLajurPiutang extends Page implements HasTable
             9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
         ];
         $m = $monthName[$this->month] ?? $this->month;
-        return "Neraca Lajur Bulanan - {$m} {$this->year}";
+        return "Neraca Lajur Bulanan {$this->getEntityLabel()} - {$m} {$this->year}";
     }
 
     public function getTitle(): string
@@ -895,7 +904,7 @@ class NeracaLajurPiutang extends Page implements HasTable
             11 => 'November',
             12 => 'Desember',
         ];
-        return 'Neraca Lajur Bulanan - ' . ($monthName[$this->month] ?? $this->month) . ' ' . $this->year;
+        return 'Neraca Lajur Bulanan ' . $this->getEntityLabel() . ' - ' . ($monthName[$this->month] ?? $this->month) . ' ' . $this->year;
     }
 
     // ──────────────────────────────────────────────────────────────────────────

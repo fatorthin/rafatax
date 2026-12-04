@@ -14,7 +14,26 @@ class GeneralLedger extends Page
 
     protected static string $view = 'filament.resources.cash-report-resource.pages.general-ledger';
 
-    protected static ?string $title = 'General Ledger';
+    protected static ?string $title = 'Buku Besar';
+
+    public function getEntityLabel(?string $entity = null): string
+    {
+        return match (strtolower((string) ($entity ?? $this->entity ?? 'all'))) {
+            'pt' => 'PT',
+            'kkp' => 'KKP',
+            default => 'Konsolidasi',
+        };
+    }
+
+    public function getTitle(): string
+    {
+        return 'Buku Besar ' . $this->getEntityLabel();
+    }
+
+    public function getHeading(): string
+    {
+        return $this->getTitle();
+    }
 
     #[\Livewire\Attributes\Url]
     public ?string $bulan = null;
@@ -280,7 +299,7 @@ class GeneralLedger extends Page
                     $row = 1;
 
                     // Title
-                    $sheet->setCellValue('A' . $row, 'General Ledger');
+                    $sheet->setCellValue('A' . $row, 'Buku Besar ' . $this->getEntityLabel($ent));
                     $sheet->mergeCells("A{$row}:F{$row}");
                     $sheet->getStyle('A' . $row)->getFont()->setBold(true)->setSize(14);
                     $row++;

@@ -4,6 +4,7 @@ namespace App\Filament\App\Resources;
 
 use App\Filament\App\Resources\MemoResource\Pages;
 use App\Filament\App\Resources\MemoResource\RelationManagers; // Use App RelationManagers
+use App\Filament\Resources\MemoResource as AdminMemoResource;
 use App\Models\CostListInvoice;
 use App\Models\Memo;
 use App\Traits\HasPermissions;
@@ -53,15 +54,7 @@ class MemoResource extends Resource
                 Forms\Components\TextInput::make('description')
                     ->label('Deskripsi')
                     ->required(),
-                Forms\Components\TextInput::make('nama_klien')
-                    ->label('Nama Klien')
-                    ->required(),
-                Forms\Components\TextInput::make('instansi_klien')
-                    ->label('Instansi Klien')
-                    ->required(),
-                Forms\Components\Textarea::make('alamat_klien')
-                    ->label('Alamat Klien')
-                    ->required(),
+                ...AdminMemoResource::getClientFormComponents(fn (Forms\Get $get, Forms\Set $set) => self::generateMemoNumber($get, $set)),
                 Forms\Components\Radio::make('tipe_klien')
                     ->options([
                         'pt' => 'PT',

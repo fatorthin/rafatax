@@ -19,7 +19,7 @@
 
     <div class="flex flex-col gap-4">
         <div class="text-center">
-            <h2 class="text-2xl font-bold">Laporan Neraca</h2>
+            <h2 class="text-2xl font-bold">Laporan Neraca {{ $this->getEntityLabel() }}</h2>
             <p class="text-lg">Periode {{ $bulan[$this->month] }} {{ $this->year }}</p>
         </div>
 

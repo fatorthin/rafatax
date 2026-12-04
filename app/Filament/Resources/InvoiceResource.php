@@ -293,8 +293,13 @@ class InvoiceResource extends Resource
             Tables\Columns\TextColumn::make('client_name')
                 ->label('Client')
                 ->getStateUsing(fn ($record) => $record->client_name)
+                ->description(fn ($record): ?string => filled($record->memo?->instansi_klien) ? $record->memo->instansi_klien : null)
                 ->searchable(query: function (Builder $query, string $search): Builder {
-                    return $query->whereHas('mou.client', fn ($q) => $q->where('company_name', 'like', "%{$search}%"));
+                    return $query->where(function (Builder $q) use ($search) {
+                        $q->whereHas('mou.client', fn ($subQ) => $subQ->where('company_name', 'like', "%{$search}%"))
+                            ->orWhereHas('client', fn ($subQ) => $subQ->where('company_name', 'like', "%{$search}%"))
+                            ->orWhereHas('memo', fn ($subQ) => $subQ->where('nama_klien', 'like', "%{$search}%")->orWhere('instansi_klien', 'like', "%{$search}%"));
+                    });
                 }),
             Tables\Columns\TextColumn::make('type')
                 ->label('Type')
@@ -708,6 +713,7 @@ class InvoiceResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
+            ->with(['client', 'mou.client', 'memo'])
             ->whereNotNull('mou_id')
             ->whereYear('created_at', date('Y'))
             ->latest('created_at');

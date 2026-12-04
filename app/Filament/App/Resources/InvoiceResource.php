@@ -265,6 +265,7 @@ class InvoiceResource extends Resource
                 Tables\Columns\TextColumn::make('client_name')
                     ->label('Client')
                     ->getStateUsing(fn($record) => $record->client_name)
+                    ->description(fn($record): ?string => filled($record->memo?->instansi_klien) ? $record->memo->instansi_klien : null)
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         return $query
                             ->where(function (Builder $query) use ($search): Builder {
@@ -273,13 +274,19 @@ class InvoiceResource extends Resource
                                         return $query
                                             ->whereNotNull('memo_id')
                                             ->whereNull('client_id')
-                                            ->whereHas('memo', fn($q) => $q->where('nama_klien', 'like', "%{$search}%"));
+                                            ->whereHas('memo', fn($q) => $q
+                                                ->where('nama_klien', 'like', "%{$search}%")
+                                                ->orWhere('instansi_klien', 'like', "%{$search}%"));
                                     })
                                     ->orWhere(function (Builder $query) use ($search): Builder {
                                         return $query
                                             ->whereNotNull('memo_id')
                                             ->whereNotNull('client_id')
-                                            ->whereHas('client', fn($q) => $q->where('company_name', 'like', "%{$search}%"));
+                                            ->where(function (Builder $q) use ($search): Builder {
+                                                return $q
+                                                    ->whereHas('client', fn($subQ) => $subQ->where('company_name', 'like', "%{$search}%"))
+                                                    ->orWhereHas('memo', fn($subQ) => $subQ->where('instansi_klien', 'like', "%{$search}%"));
+                                            });
                                     })
                                     ->orWhere(function (Builder $query) use ($search): Builder {
                                         return $query
@@ -678,6 +685,7 @@ class InvoiceResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
+            ->with(['client', 'mou.client', 'memo'])
             ->withoutGlobalScopes([
                 SoftDeletingScope::class,
             ])

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use Filament\Forms;
+use App\Models\Client;
 use App\Models\Memo;
 use Filament\Tables;
 use Filament\Forms\Form;
@@ -49,15 +50,7 @@ class MemoResource extends Resource
                 Forms\Components\TextInput::make('description')
                     ->label('Deskripsi')
                     ->required(),
-                Forms\Components\TextInput::make('nama_klien')
-                    ->label('Nama Klien')
-                    ->required(),
-                Forms\Components\TextInput::make('instansi_klien')
-                    ->label('Instansi Klien')
-                    ->required(),
-                Forms\Components\Textarea::make('alamat_klien')
-                    ->label('Alamat Klien')
-                    ->required(),
+                ...self::getClientFormComponents(fn (Forms\Get $get, Forms\Set $set) => self::generateMemoNumber($get, $set)),
                 Forms\Components\Radio::make('tipe_klien')
                     ->options([
                         'pt' => 'PT',
@@ -288,6 +281,72 @@ class MemoResource extends Resource
         return [
             'index' => Pages\ManageMemos::route('/'),
             'view' => Pages\ViewMemo::route('/{record}'),
+        ];
+    }
+
+    public static function getClientFormComponents(callable $onClientTypeChange): array
+    {
+        return [
+            Forms\Components\Radio::make('client_input_type')
+                ->label('Opsi Data Klien')
+                ->options([
+                    'database' => 'Pilih dari Data Klien',
+                    'manual' => 'Mengisi Manual',
+                ])
+                ->default('database')
+                ->inline()
+                ->live()
+                ->dehydrated(false)
+                ->afterStateHydrated(function (Forms\Set $set, ?Memo $record): void {
+                    if ($record) {
+                        $set('client_input_type', filled($record->client_id) ? 'database' : 'manual');
+                    } else {
+                        $set('client_input_type', 'database');
+                    }
+                })
+                ->afterStateUpdated(function ($state, Forms\Set $set): void {
+                    if ($state === 'manual') {
+                        $set('client_id', null);
+                    }
+                }),
+            Forms\Components\Select::make('client_id')
+                ->label('Pilih Klien')
+                ->relationship('client', 'company_name')
+                ->getOptionLabelFromRecordUsing(fn (Client $record): string => "{$record->code} - {$record->company_name}")
+                ->searchable(['company_name', 'code'])
+                ->preload()
+                ->live()
+                ->visible(fn (Forms\Get $get): bool => ($get('client_input_type') ?? 'database') === 'database')
+                ->required(fn (Forms\Get $get): bool => ($get('client_input_type') ?? 'database') === 'database')
+                ->dehydrateStateUsing(fn ($state, Forms\Get $get) => ($get('client_input_type') ?? 'database') === 'database' ? $state : null)
+                ->afterStateUpdated(function ($state, Forms\Get $get, Forms\Set $set) use ($onClientTypeChange): void {
+                    if (! $state) {
+                        return;
+                    }
+
+                    $client = Client::find($state);
+                    if (! $client) {
+                        return;
+                    }
+
+                    $set('nama_klien', $client->owner_name ?? '');
+                    $set('instansi_klien', $client->company_name ?? '');
+                    $set('alamat_klien', $client->address ?? '');
+
+                    if (in_array($client->type, ['pt', 'kkp'], true)) {
+                        $set('tipe_klien', $client->type);
+                        $onClientTypeChange($get, $set);
+                    }
+                }),
+            Forms\Components\TextInput::make('nama_klien')
+                ->label('Nama Klien')
+                ->required(),
+            Forms\Components\TextInput::make('instansi_klien')
+                ->label('Instansi Klien')
+                ->required(),
+            Forms\Components\Textarea::make('alamat_klien')
+                ->label('Alamat Klien')
+                ->required(),
         ];
     }
 

@@ -104,6 +104,25 @@ class Neraca extends Page
         ];
     }
 
+    public function getEntityLabel(): string
+    {
+        return match (strtolower((string) ($this->entity ?? 'all'))) {
+            'pt' => 'PT',
+            'kkp' => 'KKP',
+            default => 'Konsolidasi',
+        };
+    }
+
+    public function getTitle(): string
+    {
+        return 'Laporan Neraca ' . $this->getEntityLabel();
+    }
+
+    public function getHeading(): string
+    {
+        return $this->getTitle();
+    }
+
     public function getNeracaData()
     {
         return app(NeracaReportService::class)->getMonthlyReport((int) $this->month, (int) $this->year, $this->entity);
@@ -129,7 +148,7 @@ class Neraca extends Page
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
 
-        $title = 'LAPORAN NERACA - ' . strtoupper($monthNames[$this->month]) . ' ' . $this->year;
+        $title = 'LAPORAN NERACA ' . strtoupper($this->getEntityLabel()) . ' - ' . strtoupper($monthNames[$this->month]) . ' ' . $this->year;
 
         $sheet->setCellValue('A1', $title);
         $sheet->mergeCells('A1:F1');

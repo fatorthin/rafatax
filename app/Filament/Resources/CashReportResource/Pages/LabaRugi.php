@@ -106,6 +106,25 @@ class LabaRugi extends Page
         ];
     }
 
+    public function getEntityLabel(): string
+    {
+        return match (strtolower((string) ($this->entity ?? 'all'))) {
+            'pt' => 'PT',
+            'kkp' => 'KKP',
+            default => 'Konsolidasi',
+        };
+    }
+
+    public function getTitle(): string
+    {
+        return 'Laporan Laba Rugi ' . $this->getEntityLabel();
+    }
+
+    public function getHeading(): string
+    {
+        return $this->getTitle();
+    }
+
     public function getLabaRugiData()
     {
         return app(LabaRugiReportService::class)->getMonthlyReport((int) $this->month, (int) $this->year, $this->entity);

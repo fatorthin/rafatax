@@ -87,7 +87,7 @@ class GeneralLedger extends BaseGeneralLedger
     public function getBreadcrumbs(): array
     {
         return [
-            static::getUrl() => static::getTitle(),
+            static::getUrl(['entity' => $this->entity ?? 'all']) => $this->getTitle(),
         ];
     }
 }

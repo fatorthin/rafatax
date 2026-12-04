@@ -112,7 +112,7 @@
         </style>
 
         <div class="text-center mb-6">
-            <h2 class="text-2xl font-bold">Laporan Laba Rugi</h2>
+            <h2 class="text-2xl font-bold">Laporan Laba Rugi {{ $this->getEntityLabel() }}</h2>
             <p class="text-gray-600">Periode {{ $bulan[$this->month] }} {{ $this->year }}</p>
         </div>
 

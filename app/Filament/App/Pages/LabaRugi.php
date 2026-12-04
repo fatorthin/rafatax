@@ -133,6 +133,25 @@ class LabaRugi extends Page
         ];
     }
 
+    public function getEntityLabel(): string
+    {
+        return match (strtolower((string) ($this->entity ?? 'all'))) {
+            'pt' => 'PT',
+            'kkp' => 'KKP',
+            default => 'Konsolidasi',
+        };
+    }
+
+    public function getTitle(): string
+    {
+        return 'Laporan Laba Rugi ' . $this->getEntityLabel();
+    }
+
+    public function getHeading(): string
+    {
+        return $this->getTitle();
+    }
+
     public function getLabaRugiData()
     {
         return app(LabaRugiReportService::class)->getMonthlyReport((int) $this->month, (int) $this->year, $this->entity);
@@ -158,7 +177,7 @@ class LabaRugi extends Page
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
 
-        $title = 'LAPORAN LABA RUGI - ' . strtoupper($monthNames[$this->month]) . ' ' . $this->year;
+        $title = 'LAPORAN LABA RUGI ' . strtoupper($this->getEntityLabel()) . ' - ' . strtoupper($monthNames[$this->month]) . ' ' . $this->year;
 
         $sheet->setCellValue('A1', $title);
         $sheet->mergeCells('A1:D1');
