@@ -175,6 +175,8 @@
                     overflow-x: auto;
                     max-width: 100%;
                     position: relative;
+                    z-index: 1;
+                    isolation: isolate;
                     max-height: 70vh;
                     overflow-y: auto;
                 }

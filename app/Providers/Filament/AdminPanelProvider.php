@@ -141,8 +141,8 @@ class AdminPanelProvider extends PanelProvider
                     /* Ensure overlapping body content is hidden behind header */
                     .fi-ta-table thead th { background-color: #f9fafb; }
                     .dark .fi-ta-table thead th { background-color: #18181b; }
-                    /* Ensure dropdown panels (filter, actions) appear above sticky table headers */
-                    .fi-dropdown-panel { z-index: 10 !important; }
+                    /* Ensure dropdown panels (sidebar popover, filter, actions) appear above sticky table headers */
+                    .fi-dropdown-panel { z-index: 30 !important; }
                     /* Ensure sidebar and its navigation appear above sticky table headers on desktop */
                     @media (min-width: 1024px) {
                         .fi-sidebar { z-index: 30 !important; }
