@@ -2,15 +2,16 @@
 
 namespace App\Filament\Resources;
 
-use Filament\Forms;
-use Filament\Tables;
-use App\Models\Client;
-use Filament\Forms\Form;
-use Filament\Tables\Table;
-use Filament\Resources\Resource;
-use Illuminate\Database\Eloquent\Builder;
 use App\Filament\Resources\ClientResource\Pages;
+use App\Models\Client;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\HtmlString;
 
 class ClientResource extends Resource
 {
@@ -99,14 +100,14 @@ class ClientResource extends Resource
                     ->label('Jenis WP')
                     ->options([
                         'perseorangan' => 'Perseorangan',
-                        'badan' => 'Badan'
+                        'badan' => 'Badan',
                     ])
                     ->required(),
                 Forms\Components\Select::make('type')
                     ->label('Jenis Klien')
                     ->options([
                         'pt' => 'PT',
-                        'kkp' => 'KKP'
+                        'kkp' => 'KKP',
                     ])
                     ->required()
                     ->live()
@@ -147,7 +148,7 @@ class ClientResource extends Resource
                         'active' => 'Active',
                         'inactive' => 'Inactive',
                         'pending' => 'Pending',
-                        'batal' => 'Batal'
+                        'batal' => 'Batal',
                     ])
                     ->default('pending')
                     ->required(),
@@ -189,27 +190,27 @@ class ClientResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->description(new \Illuminate\Support\HtmlString('<style>.fi-ta-content { max-height: 75vh; overflow: auto !important; } .fi-ta-table thead { position: sticky; top: 0; z-index: 20; } .fi-ta-table thead th { background-color: #f9fafb; } .dark .fi-ta-table thead th { background-color: #18181b; }</style>'))
+            ->description(new HtmlString('<style>.fi-ta-content { max-height: 75vh; overflow: auto !important; } .fi-ta-table thead { position: sticky; top: 0; z-index: 20; } .fi-ta-table thead th { background-color: #f9fafb; } .dark .fi-ta-table thead th { background-color: #18181b; }</style>'))
             ->columns([
                 Tables\Columns\TextColumn::make('code')
                     ->searchable()
                     ->extraHeaderAttributes([
                         'style' => 'position: sticky; left: 0; z-index: 30; background-color: inherit;',
-                        'class' => 'w-[100px] min-w-[100px]'
+                        'class' => 'w-[100px] min-w-[100px]',
                     ])
                     ->extraAttributes([
                         'style' => 'position: sticky; left: 0; z-index: 10;',
-                        'class' => 'bg-white dark:bg-gray-900 w-[100px] min-w-[100px]'
+                        'class' => 'bg-white dark:bg-gray-900 w-[100px] min-w-[100px]',
                     ]),
                 Tables\Columns\TextColumn::make('company_name')
                     ->searchable()
                     ->extraHeaderAttributes([
                         'style' => 'position: sticky; left: 100px; z-index: 30; background-color: inherit; box-shadow: inset -2px 0 4px -2px rgba(0,0,0,0.1);',
-                        'class' => 'w-[250px] min-w-[250px]'
+                        'class' => 'w-[250px] min-w-[250px]',
                     ])
                     ->extraAttributes([
                         'style' => 'position: sticky; left: 100px; z-index: 10; font-weight: 500; box-shadow: inset -2px 0 4px -2px rgba(0,0,0,0.1);',
-                        'class' => 'bg-white dark:bg-gray-900 w-[250px] min-w-[250px]'
+                        'class' => 'bg-white dark:bg-gray-900 w-[250px] min-w-[250px]',
                     ]),
                 Tables\Columns\TextColumn::make('address')
                     ->searchable()
@@ -230,7 +231,7 @@ class ClientResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('jenis_wp')
                     ->label('Jenis WP')
-                    ->formatStateUsing(fn($state) => $state === 'perseorangan' ? 'Perseorangan' : 'Badan')
+                    ->formatStateUsing(fn ($state) => $state === 'perseorangan' ? 'Perseorangan' : 'Badan')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('grade')
                     ->searchable()
@@ -238,7 +239,7 @@ class ClientResource extends Resource
                 Tables\Columns\TextColumn::make('type')
                     ->searchable()
                     ->alignCenter()
-                    ->formatStateUsing(fn($state) => $state === 'pt' ? 'PT' : 'KKP'),
+                    ->formatStateUsing(fn ($state) => $state === 'pt' ? 'PT' : 'KKP'),
                 Tables\Columns\IconColumn::make('pph_25_reporting')
                     ->label('PPh 25 Reporting')
                     ->boolean()
@@ -266,7 +267,7 @@ class ClientResource extends Resource
                 Tables\Columns\TextColumn::make('status')
                     ->searchable()
                     ->badge()
-                    ->color(fn($state) => $state === 'active' ? 'success' : 'danger'),
+                    ->color(fn ($state) => $state === 'active' ? 'success' : 'danger'),
                 Tables\Columns\TextColumn::make('staff.name')
                     ->label('Staff')
                     ->searchable()
@@ -277,17 +278,24 @@ class ClientResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                Tables\Filters\SelectFilter::make('status')
+                    ->label('Status')
+                    ->options([
+                        'active' => 'Aktif',
+                        'inactive' => 'Tidak Aktif',
+                        'pending' => 'Pending',
+                    ]),
                 Tables\Filters\SelectFilter::make('grade')
                     ->options(fn () => Client::getFilterGradeOptions()),
                 Tables\Filters\SelectFilter::make('type')
                     ->options([
                         'pt' => 'PT',
-                        'kkp' => 'KKP'
+                        'kkp' => 'KKP',
                     ]),
                 Tables\Filters\SelectFilter::make('jenis_wp')
                     ->options([
                         'perseorangan' => 'Perseorangan',
-                        'badan' => 'Badan'
+                        'badan' => 'Badan',
                     ]),
                 Tables\Filters\SelectFilter::make('pph_25_reporting')
                     ->options([
@@ -310,7 +318,7 @@ class ClientResource extends Resource
                 Tables\Actions\Action::make('detail')
                     ->label('Detail')
                     ->icon('heroicon-o-eye')
-                    ->url(fn($record) => "/admin/clients/{$record->id}/detail")
+                    ->url(fn ($record) => "/admin/clients/{$record->id}/detail")
                     ->color('info'),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),
