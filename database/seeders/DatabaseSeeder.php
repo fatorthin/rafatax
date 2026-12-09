@@ -25,6 +25,8 @@ class DatabaseSeeder extends Seeder
             PositionReferenceSeeder::class,
             DepartmentReferenceSeeder::class,
             JournalBookSeeder::class,
+            EofficeLetterTemplateSeeder::class,
+            PermissionSeeder::class,
         ]);
     }
 }

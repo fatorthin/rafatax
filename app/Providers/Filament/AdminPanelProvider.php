@@ -110,6 +110,10 @@ class AdminPanelProvider extends PanelProvider
                     ->icon('heroicon-o-users')
                     ->collapsed(),
                 NavigationGroup::make()
+                    ->label('E-Office')
+                    ->icon('heroicon-o-envelope-open')
+                    ->collapsed(),
+                NavigationGroup::make()
                     ->label('Referensi')
                     ->icon('heroicon-o-rectangle-stack')
                     ->collapsed(),

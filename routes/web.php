@@ -14,6 +14,7 @@ use App\Http\Controllers\ExportAttendanceController;
 use App\Http\Controllers\DaftarAktivaExportController;
 use App\Http\Controllers\CashReferenceMonthController;
 use App\Http\Controllers\CaseProjectDocumentController;
+use App\Http\Controllers\EofficeLetterPdfController;
 use App\Filament\Resources\MouResource\Pages\CostListMou;
 
 /*
@@ -214,6 +215,11 @@ Route::post('/cash-reference/transaction/{transactionId}/link-client', [\App\Htt
 Route::get('/memos/{id}/document/{filename?}', [App\Http\Controllers\MemoPrintController::class, 'streamPublicPdf'])->name('memos.pdf.document');
 Route::get('/memos/{id}/pdf', [App\Http\Controllers\MemoPrintController::class, 'previewPdf'])->name('memos.pdf')->middleware('auth');
 Route::get('/memos/{id}/pdf/download', [App\Http\Controllers\MemoPrintController::class, 'downloadPdf'])->name('memos.pdf.download')->middleware('auth');
+
+Route::middleware('auth')->prefix('eoffice/letters')->name('eoffice.letters.')->group(function () {
+    Route::get('/{letter}/preview', [EofficeLetterPdfController::class, 'preview'])->name('preview');
+    Route::get('/{letter}/download', [EofficeLetterPdfController::class, 'download'])->name('download');
+});
 
 // Route khusus untuk menjalankan queue worker via HTTP (karena kendala cron job CLI)
 // Akses: https://domain.com/run-queue-worker?key=rafatax-secret-worker

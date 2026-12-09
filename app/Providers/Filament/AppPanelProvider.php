@@ -90,6 +90,10 @@ class AppPanelProvider extends PanelProvider
                     ->label('HRD')
                     ->icon('heroicon-o-users')
                     ->collapsed(),
+                \Filament\Navigation\NavigationGroup::make()
+                    ->label('E-Office')
+                    ->icon('heroicon-o-envelope-open')
+                    ->collapsed(),
             ])
             ->emailVerification()
             ->sidebarCollapsibleOnDesktop()

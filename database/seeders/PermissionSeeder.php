@@ -51,6 +51,18 @@ class PermissionSeeder extends Seeder
             // WhatsApp Gateway Settings Management
             ['name' => 'whatsapp-gateway.view', 'display_name' => 'View WhatsApp Gateway Settings', 'description' => 'Melihat halaman pengaturan WhatsApp Gateway', 'resource' => 'whatsapp-gateway', 'action' => 'view'],
             ['name' => 'whatsapp-gateway.manage', 'display_name' => 'Manage WhatsApp Gateway Settings', 'description' => 'Mengelola pengaturan WhatsApp Gateway', 'resource' => 'whatsapp-gateway', 'action' => 'manage'],
+
+            // E-Office Letter Management (untuk panel app)
+            ['name' => 'eoffice-letter.view', 'display_name' => 'View E-Office Letters', 'description' => 'Melihat daftar surat E-Office', 'resource' => 'eoffice-letter', 'action' => 'view'],
+            ['name' => 'eoffice-letter.create', 'display_name' => 'Create E-Office Letter', 'description' => 'Membuat surat E-Office baru', 'resource' => 'eoffice-letter', 'action' => 'create'],
+            ['name' => 'eoffice-letter.edit', 'display_name' => 'Edit E-Office Letter', 'description' => 'Mengedit surat E-Office', 'resource' => 'eoffice-letter', 'action' => 'edit'],
+            ['name' => 'eoffice-letter.delete', 'display_name' => 'Delete E-Office Letter', 'description' => 'Menghapus surat E-Office', 'resource' => 'eoffice-letter', 'action' => 'delete'],
+
+            // E-Office Template Management (untuk panel app)
+            ['name' => 'eoffice-template.view', 'display_name' => 'View E-Office Templates', 'description' => 'Melihat master template surat E-Office', 'resource' => 'eoffice-template', 'action' => 'view'],
+            ['name' => 'eoffice-template.create', 'display_name' => 'Create E-Office Template', 'description' => 'Membuat template surat E-Office baru', 'resource' => 'eoffice-template', 'action' => 'create'],
+            ['name' => 'eoffice-template.edit', 'display_name' => 'Edit E-Office Template', 'description' => 'Mengedit template surat E-Office', 'resource' => 'eoffice-template', 'action' => 'edit'],
+            ['name' => 'eoffice-template.delete', 'display_name' => 'Delete E-Office Template', 'description' => 'Menghapus template surat E-Office', 'resource' => 'eoffice-template', 'action' => 'delete'],
         ];
 
         foreach ($permissions as $permission) {
