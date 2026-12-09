@@ -3,13 +3,25 @@
 namespace App\Filament\Pages;
 
 use App\Models\Invoice;
+use App\Services\ChecklistBuktiPotongImportService;
+use Filament\Actions\Action;
+use Filament\Forms;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Support\Exceptions\Halt;
 use Filament\Tables;
-use Filament\Tables\Table;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class ChecklistBuktiPotong extends Page implements HasTable
 {
@@ -24,6 +36,171 @@ class ChecklistBuktiPotong extends Page implements HasTable
     protected static ?string $navigationLabel = 'Checklist Bukti Potong';
 
     protected static ?string $title = 'Checklist Bukti Potong';
+
+    public ?array $importPreview = null;
+
+    public ?string $importError = null;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('download_template')
+                ->label('Download Template')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->color('gray')
+                ->action(fn (ChecklistBuktiPotongImportService $service) => $service->streamTemplate()),
+
+            Action::make('import_excel')
+                ->label('Import Excel')
+                ->icon('heroicon-o-arrow-up-tray')
+                ->color('primary')
+                ->modalHeading('Import Excel Checklist Bukti Potong PPh 23')
+                ->modalWidth('5xl')
+                ->modalSubmitAction(false)
+                ->beforeFormFilled(function (): void {
+                    $this->importPreview = null;
+                    $this->importError = null;
+                })
+                ->form([
+                    Forms\Components\Wizard::make([
+                        Forms\Components\Wizard\Step::make('Upload File Excel')
+                            ->description('Pilih file Excel (.xlsx/.xls/.csv) format 3 kolom')
+                            ->schema([
+                                Forms\Components\Placeholder::make('import_rules')
+                                    ->hiddenLabel()
+                                    ->content(new HtmlString(
+                                        '<div class="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200">'
+                                        .'<p class="font-semibold mb-1">Ketentuan Format Excel:</p>'
+                                        .'<ul class="list-disc pl-4 space-y-0.5">'
+                                        .'<li>Gunakan 3 kolom wajib: <code>tgl_bukti_potong</code>, <code>nominal</code>, dan <code>no_invoice</code> (pada sheet <strong>Rincian Bukti Potong</strong> atau sheet pertama).</li>'
+                                        .'<li>Jika ada <code>no_invoice</code> yang sama di beberapa baris, nilai <code>nominal</code> akan otomatis dijumlahkan.</li>'
+                                        .'<li>Invoice yang sudah ter-checklist bukti potongnya di sistem akan otomatis dilewati (skip).</li>'
+                                        .'</ul>'
+                                        .'</div>'
+                                    )),
+                                Forms\Components\FileUpload::make('file')
+                                    ->label('File Excel / CSV')
+                                    ->disk('local')
+                                    ->directory('temp-imports/pph23')
+                                    ->visibility('private')
+                                    ->acceptedFileTypes([
+                                        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                        'application/vnd.ms-excel',
+                                        'text/csv',
+                                        'text/plain',
+                                        'application/csv',
+                                    ])
+                                    ->maxSize(5120)
+                                    ->required(),
+                            ])
+                            ->afterValidation(function (Forms\Get $get): void {
+                                $filePath = $this->resolveUploadedFilePath($get('file'));
+
+                                if (! $filePath || ! is_file($filePath)) {
+                                    $this->importPreview = null;
+                                    $this->importError = 'File unggahan tidak dapat diakses.';
+
+                                    Notification::make()
+                                        ->title('Gagal membaca file')
+                                        ->body($this->importError)
+                                        ->danger()
+                                        ->send();
+
+                                    throw new Halt;
+                                }
+
+                                try {
+                                    $this->importPreview = app(ChecklistBuktiPotongImportService::class)->preview($filePath);
+                                    $this->importError = null;
+                                } catch (\Throwable $e) {
+                                    $this->importPreview = null;
+                                    $this->importError = $e->getMessage();
+
+                                    Notification::make()
+                                        ->title('Format Excel tidak valid')
+                                        ->body($e->getMessage())
+                                        ->danger()
+                                        ->send();
+
+                                    throw new Halt;
+                                }
+                            }),
+
+                        Forms\Components\Wizard\Step::make('Preview & Konfirmasi')
+                            ->description('Periksa hasil pencocokan data sebelum disimpan')
+                            ->schema([
+                                Forms\Components\Placeholder::make('preview_table')
+                                    ->hiddenLabel()
+                                    ->content(fn () => view('filament.components.checklist-pph23-import-preview', [
+                                        'preview' => $this->importPreview,
+                                        'error' => $this->importError,
+                                    ])),
+                            ]),
+                    ])
+                        ->submitAction(new HtmlString(
+                            Blade::render('<x-filament::button type="submit" size="sm" color="success">Proses Import</x-filament::button>')
+                        )),
+                ])
+                ->action(function (array $data, ChecklistBuktiPotongImportService $service): void {
+                    $storedFile = $data['file'] ?? null;
+
+                    try {
+                        $readyItems = $this->importPreview['ready'] ?? [];
+                        $alreadySkippedInPreview = (int) ($this->importPreview['summary']['already_checked_count'] ?? 0);
+
+                        if (empty($readyItems)) {
+                            Notification::make()
+                                ->title('Tidak ada data yang diimport')
+                                ->body("Semua invoice yang cocok sudah ter-checklist ({$alreadySkippedInPreview} dilewati) atau tidak ditemukan.")
+                                ->warning()
+                                ->send();
+
+                            return;
+                        }
+
+                        $result = $service->execute($readyItems);
+                        $totalSkipped = $alreadySkippedInPreview + $result['skipped_count'];
+
+                        Notification::make()
+                            ->title('Import Checklist Bukti Potong Selesai')
+                            ->body(
+                                "{$result['imported_count']} invoice berhasil di-checklist (Rp "
+                                .number_format($result['imported_nominal'], 0, ',', '.')
+                                ."), {$totalSkipped} invoice sudah checklist dilewati."
+                            )
+                            ->success()
+                            ->send();
+
+                        $this->resetTable();
+                    } finally {
+                        if (is_string($storedFile) && $storedFile !== '') {
+                            Storage::disk('local')->delete($storedFile);
+                        }
+                        $this->importPreview = null;
+                        $this->importError = null;
+                    }
+                }),
+        ];
+    }
+
+    private function resolveUploadedFilePath(mixed $fileState): ?string
+    {
+        if ($fileState instanceof TemporaryUploadedFile) {
+            return $fileState->getRealPath() ?: null;
+        }
+
+        if (is_array($fileState)) {
+            $first = reset($fileState);
+
+            return $this->resolveUploadedFilePath($first);
+        }
+
+        if (is_string($fileState) && $fileState !== '') {
+            return Storage::disk('local')->path($fileState);
+        }
+
+        return null;
+    }
 
     public static function getBaseQuery(): Builder
     {
@@ -44,14 +221,14 @@ class ChecklistBuktiPotong extends Page implements HasTable
         $baseQuery = static::getBaseQuery()
             ->with('costListInvoices');
 
-        if (!empty($year) && $year !== 'all') {
+        if (! empty($year) && $year !== 'all') {
             $baseQuery->whereYear('invoice_date', (int) $year);
         }
 
         $records = $baseQuery->get();
 
-        $totalChecked = $records->where('is_pph23_checked', true)->sum(fn($record) => $record->total_amount) / 98 * 2;
-        $totalUnchecked = $records->where(fn($record) => !$record->is_pph23_checked)->sum(fn($record) => $record->total_amount) / 98 * 2;
+        $totalChecked = $records->where('is_pph23_checked', true)->sum(fn ($record) => $record->total_amount) / 98 * 2;
+        $totalUnchecked = $records->where(fn ($record) => ! $record->is_pph23_checked)->sum(fn ($record) => $record->total_amount) / 98 * 2;
 
         return [
             'checked' => $totalChecked,
@@ -74,7 +251,7 @@ class ChecklistBuktiPotong extends Page implements HasTable
                     ->sortable(),
                 TextColumn::make('client_name')
                     ->label('Nama Klien (PT)')
-                    ->getStateUsing(fn($record) => $record->client_name)
+                    ->getStateUsing(fn ($record) => $record->client_name)
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         return $query->whereHas('client', function ($q) use ($search) {
                             $q->where('company_name', 'like', "%{$search}%");
@@ -89,15 +266,15 @@ class ChecklistBuktiPotong extends Page implements HasTable
                 TextColumn::make('total_amount')
                     ->label('Nilai Invoice')
                     ->money('IDR', locale: 'id')
-                    ->getStateUsing(fn($record) => $record->total_amount),
+                    ->getStateUsing(fn ($record) => $record->total_amount),
                 TextColumn::make('nominal_pph23')
                     ->label('Nominal PPh23')
                     ->money('IDR', locale: 'id')
-                    ->getStateUsing(fn($record) => $record->total_amount / 98 * 2),
+                    ->getStateUsing(fn ($record) => $record->total_amount / 98 * 2),
                 TextColumn::make('nominal_bukti_potong_pph23')
                     ->label('Nominal Bukti Potong PPh23')
                     ->money('IDR', locale: 'id')
-                    ->getStateUsing(fn($record) => $record->nominal_bukti_potong_pph23),
+                    ->getStateUsing(fn ($record) => $record->nominal_bukti_potong_pph23),
                 Tables\Columns\ToggleColumn::make('is_include_pph23')
                     ->label('Include PPh23'),
                 Tables\Columns\IconColumn::make('is_pph23_checked')
@@ -105,27 +282,27 @@ class ChecklistBuktiPotong extends Page implements HasTable
                     ->boolean()
                     ->action(
                         Tables\Actions\Action::make('toggleChecklist')
-                            ->form(fn($record) => [
-                                \Filament\Forms\Components\Toggle::make('is_pph23_checked')
+                            ->form(fn ($record) => [
+                                Toggle::make('is_pph23_checked')
                                     ->label('Sudah Checklist PPh23')
-                                    ->default(fn($record) => $record->is_pph23_checked)
+                                    ->default(fn ($record) => $record->is_pph23_checked)
                                     ->reactive(),
-                                \Filament\Forms\Components\DatePicker::make('tanggal_bukti_potong_pph23')
+                                DatePicker::make('tanggal_bukti_potong_pph23')
                                     ->label('Tanggal Bukti Potong')
-                                    ->default(fn($record) => $record->tanggal_bukti_potong_pph23)
-                                    ->visible(fn($get) => $get('is_pph23_checked') === true)
+                                    ->default(fn ($record) => $record->tanggal_bukti_potong_pph23)
+                                    ->visible(fn ($get) => $get('is_pph23_checked') === true)
                                     ->required(),
-                                \Filament\Forms\Components\TextInput::make('link_bukti_potong_pph23')
+                                TextInput::make('link_bukti_potong_pph23')
                                     ->label('Link Bukti Potong')
                                     ->url()
                                     ->placeholder('https://...')
-                                    ->default(fn($record) => $record->link_bukti_potong_pph23)
-                                    ->visible(fn($get) => $get('is_pph23_checked') === true),
-                                \Filament\Forms\Components\TextInput::make('nominal_bukti_potong_pph23')
+                                    ->default(fn ($record) => $record->link_bukti_potong_pph23)
+                                    ->visible(fn ($get) => $get('is_pph23_checked') === true),
+                                TextInput::make('nominal_bukti_potong_pph23')
                                     ->label('Nominal Bukti Potong')
                                     ->numeric()
-                                    ->default(fn($record) => $record->nominal_bukti_potong_pph23 ?? round($record->total_amount / 98 * 2))
-                                    ->visible(fn($get) => $get('is_pph23_checked') === true),
+                                    ->default(fn ($record) => $record->nominal_bukti_potong_pph23 ?? round($record->total_amount / 98 * 2))
+                                    ->visible(fn ($get) => $get('is_pph23_checked') === true),
                             ])
                             ->modalHeading('Checklist PPh23')
                             ->action(function ($record, array $data) {
@@ -145,8 +322,8 @@ class ChecklistBuktiPotong extends Page implements HasTable
                     ->sortable(),
                 TextColumn::make('link_bukti_potong_pph23')
                     ->label('Link Bukti Potong')
-                    ->formatStateUsing(fn($state) => $state ? 'View' : null)
-                    ->url(fn($record) => $record->link_bukti_potong_pph23, true)
+                    ->formatStateUsing(fn ($state) => $state ? 'View' : null)
+                    ->url(fn ($record) => $record->link_bukti_potong_pph23, true)
                     ->color('primary')
                     ->icon('heroicon-m-link')
                     ->placeholder('-'),
@@ -164,7 +341,7 @@ class ChecklistBuktiPotong extends Page implements HasTable
                             ->toArray();
 
                         $currentYear = (int) date('Y');
-                        if (!isset($years[$currentYear])) {
+                        if (! isset($years[$currentYear])) {
                             $years[$currentYear] = (string) $currentYear;
                             krsort($years);
                         }
@@ -174,21 +351,21 @@ class ChecklistBuktiPotong extends Page implements HasTable
                     ->default((string) date('Y'))
                     ->query(function (Builder $query, array $data) {
                         $year = $data['value'] ?? (string) date('Y');
-                        if (!empty($year) && $year !== 'all') {
+                        if (! empty($year) && $year !== 'all') {
                             $query->whereYear('invoice_date', (int) $year);
                         }
                     }),
                 Tables\Filters\Filter::make('belum_checklist')
                     ->label('Belum Checklist')
-                    ->query(fn(Builder $query) => $query->where('is_pph23_checked', false))
-                    ->toggle()
+                    ->query(fn (Builder $query) => $query->where('is_pph23_checked', false))
+                    ->toggle(),
             ])
             ->actions([
                 Tables\Actions\Action::make('viewDetails')
                     ->label('Detail')
                     ->icon('heroicon-o-eye')
                     ->color('info')
-                    ->modalContent(fn($record) => view('filament.components.invoice-details', ['record' => $record]))
+                    ->modalContent(fn ($record) => view('filament.components.invoice-details', ['record' => $record]))
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup')
                     ->modalHeading('Detail Invoice'),
