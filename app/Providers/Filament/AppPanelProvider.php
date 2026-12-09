@@ -51,6 +51,7 @@ class AppPanelProvider extends PanelProvider
             ->widgets([
                 Widgets\AccountWidget::class,
                 Widgets\FilamentInfoWidget::class,
+                \App\Filament\Widgets\ApprovedMouMonthlyChartWidget::class,
             ])
             ->middleware([
                 EncryptCookies::class,

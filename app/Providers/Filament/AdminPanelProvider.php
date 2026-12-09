@@ -13,6 +13,7 @@ use App\Filament\Resources\PermissionResource;
 use App\Filament\Resources\RoleResource;
 use App\Filament\Resources\StaffResource;
 use App\Filament\Resources\UserResource;
+use App\Filament\Widgets\ApprovedMouMonthlyChartWidget;
 use App\Filament\Widgets\ClientStats;
 use App\Filament\Widgets\InvoiceStats;
 use App\Filament\Widgets\MouStats;
@@ -58,6 +59,7 @@ class AdminPanelProvider extends PanelProvider
             ->widgets([
                 InvoiceStats::class,
                 MouStats::class,
+                ApprovedMouMonthlyChartWidget::class,
                 ClientStats::class,
                 \App\Filament\Widgets\PiutangCategoryMouOverviewWidget::class,
                 \App\Filament\Widgets\FinancialKpiOverviewWidget::class,
