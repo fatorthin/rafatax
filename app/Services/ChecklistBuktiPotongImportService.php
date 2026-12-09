@@ -271,23 +271,45 @@ class ChecklistBuktiPotongImportService
 
     /**
      * Persist ready items to the database in a single transaction.
-     * Already-checked invoices are always skipped.
+     * Already-checked invoices and manually skipped invoice IDs are always skipped.
      *
      * @param array<int, array{invoice_id: int, nominal: float, tgl_bukti_potong: string}> $readyItems
-     * @return array{imported_count: int, skipped_count: int, imported_nominal: float}
+     * @param array<int, int|string> $skipInvoiceIds
+     * @return array{imported_count: int, skipped_count: int, manual_skipped_count: int, imported_nominal: float}
      */
-    public function execute(array $readyItems): array
+    public function execute(array $readyItems, array $skipInvoiceIds = []): array
     {
-        if (empty($readyItems)) {
+        $skipLookup = [];
+        foreach ($skipInvoiceIds as $id) {
+            $intId = (int) $id;
+            if ($intId > 0) {
+                $skipLookup[$intId] = true;
+            }
+        }
+
+        $itemsToProcess = [];
+        $manualSkippedCount = 0;
+
+        foreach ($readyItems as $item) {
+            $invoiceId = (int) ($item['invoice_id'] ?? 0);
+            if ($invoiceId > 0 && isset($skipLookup[$invoiceId])) {
+                $manualSkippedCount++;
+                continue;
+            }
+            $itemsToProcess[] = $item;
+        }
+
+        if (empty($itemsToProcess)) {
             return [
                 'imported_count' => 0,
                 'skipped_count' => 0,
+                'manual_skipped_count' => $manualSkippedCount,
                 'imported_nominal' => 0.0,
             ];
         }
 
-        return DB::transaction(function () use ($readyItems) {
-            $invoiceIds = collect($readyItems)->pluck('invoice_id')->unique()->values()->all();
+        return DB::transaction(function () use ($itemsToProcess, $manualSkippedCount) {
+            $invoiceIds = collect($itemsToProcess)->pluck('invoice_id')->unique()->values()->all();
 
             $invoices = Invoice::query()
                 ->whereIn('id', $invoiceIds)
@@ -299,7 +321,7 @@ class ChecklistBuktiPotongImportService
             $skippedCount = 0;
             $importedNominal = 0.0;
 
-            foreach ($readyItems as $item) {
+            foreach ($itemsToProcess as $item) {
                 /** @var Invoice|null $invoice */
                 $invoice = $invoices->get($item['invoice_id']);
 
@@ -321,6 +343,7 @@ class ChecklistBuktiPotongImportService
             return [
                 'imported_count' => $importedCount,
                 'skipped_count' => $skippedCount,
+                'manual_skipped_count' => $manualSkippedCount,
                 'imported_nominal' => $importedNominal,
             ];
         });

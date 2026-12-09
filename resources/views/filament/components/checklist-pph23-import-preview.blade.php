@@ -6,6 +6,16 @@
     $outOfScope = $preview['out_of_scope'] ?? [];
     $ambiguous = $preview['ambiguous'] ?? [];
     $invalidRows = $preview['invalid_rows'] ?? [];
+
+    $skippedLookup = array_flip(array_map('intval', $skippedInvoiceIds ?? []));
+    $effectiveReady = array_values(array_filter(
+        $ready,
+        fn ($item) => !isset($skippedLookup[(int) ($item['invoice_id'] ?? 0)])
+    ));
+    $manualSkippedCount = count($ready) - count($effectiveReady);
+    $effectiveTotalNominal = array_sum(array_map(fn ($item) => (float) ($item['nominal'] ?? 0), $effectiveReady));
+    $alreadyCheckedCount = (int) ($summary['already_checked_count'] ?? 0);
+
     $unmatchedCount = ($summary['not_found_count'] ?? 0)
         + ($summary['out_of_scope_count'] ?? 0)
         + ($summary['ambiguous_count'] ?? 0)
@@ -34,21 +44,23 @@
         <!-- Summary Cards -->
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800 dark:bg-emerald-950/40">
-                <p class="text-xs font-medium text-emerald-700 dark:text-emerald-300">Siap Diimport</p>
+                <p class="text-xs font-medium text-emerald-700 dark:text-emerald-300">Akan Diimport</p>
                 <p class="mt-1 text-xl font-bold text-emerald-900 dark:text-emerald-100">
-                    {{ number_format($summary['ready_count'] ?? 0) }} invoice
+                    {{ number_format(count($effectiveReady)) }} invoice
                 </p>
                 <p class="mt-0.5 text-xs text-emerald-700 dark:text-emerald-300">
-                    Rp {{ number_format($summary['ready_total_nominal'] ?? 0, 0, ',', '.') }}
+                    Rp {{ number_format($effectiveTotalNominal, 0, ',', '.') }}
                 </p>
             </div>
 
             <div class="rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800">
-                <p class="text-xs font-medium text-gray-600 dark:text-gray-300">Dilewati (Sudah Checklist)</p>
+                <p class="text-xs font-medium text-gray-600 dark:text-gray-300">Dilewati</p>
                 <p class="mt-1 text-xl font-bold text-gray-900 dark:text-white">
-                    {{ number_format($summary['already_checked_count'] ?? 0) }} invoice
+                    {{ number_format($alreadyCheckedCount + $manualSkippedCount) }} invoice
                 </p>
-                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">Otomatis di-skip</p>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{ $alreadyCheckedCount }} sudah checklist &bull; {{ $manualSkippedCount }} ditandai lewati
+                </p>
             </div>
 
             <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/40">
@@ -56,7 +68,7 @@
                 <p class="mt-1 text-xl font-bold text-amber-900 dark:text-amber-100">
                     {{ number_format($summary['discrepancy_count'] ?? 0) }} invoice
                 </p>
-                <p class="mt-0.5 text-xs text-amber-700 dark:text-amber-300">Tetap pakai nilai Excel</p>
+                <p class="mt-0.5 text-xs text-amber-700 dark:text-amber-300">Bisa dicentang untuk lewati</p>
             </div>
 
             <div class="rounded-lg border border-rose-200 bg-rose-50 p-3 dark:border-rose-800 dark:bg-rose-950/40">
@@ -68,22 +80,55 @@
             </div>
         </div>
 
-        @if (($summary['ready_count'] ?? 0) === 0)
+        @if (empty($ready))
             <div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
                 Tidak ada invoice baru yang siap diimport. Semua data yang cocok sudah ter-checklist atau tidak ditemukan di daftar Checklist Bukti Potong PT.
+            </div>
+        @elseif (count($effectiveReady) === 0)
+            <div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+                Semua invoice pada daftar preview saat ini ditandai untuk dilewati. Hapus centang pada data yang ingin tetap diimport.
             </div>
         @endif
 
         <!-- Ready Table -->
         @if (!empty($ready))
             <div>
-                <h4 class="mb-2 text-sm font-semibold text-gray-900 dark:text-white">
-                    Daftar Invoice Siap Diimport ({{ count($ready) }})
-                </h4>
+                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
+                            Daftar Invoice Siap Diimport ({{ count($ready) }})
+                        </h4>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                            Centang kolom <strong>Lewati</strong> jika ada invoice yang perlu konfirmasi lebih lanjut sebelum disimpan.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if (($summary['discrepancy_count'] ?? 0) > 0)
+                            <button
+                                type="button"
+                                wire:click="skipDiscrepancyInvoices"
+                                class="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-900/40 dark:text-amber-200 dark:hover:bg-amber-900/60"
+                            >
+                                Tandai Lewati yg Selisih ({{ $summary['discrepancy_count'] }})
+                            </button>
+                        @endif
+                        @if ($manualSkippedCount > 0)
+                            <button
+                                type="button"
+                                wire:click="clearSkippedImportInvoices"
+                                class="inline-flex items-center rounded-md border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                            >
+                                Batal Lewati ({{ $manualSkippedCount }})
+                            </button>
+                        @endif
+                    </div>
+                </div>
+
                 <div class="max-h-72 overflow-auto rounded-lg border border-gray-200 dark:border-gray-700">
                     <table class="w-full text-left text-xs text-gray-600 dark:text-gray-300">
-                        <thead class="sticky top-0 bg-gray-100 text-[11px] uppercase text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                        <thead class="sticky top-0 z-10 bg-gray-100 text-[11px] uppercase text-gray-700 dark:bg-gray-800 dark:text-gray-200">
                             <tr>
+                                <th class="w-16 px-3 py-2 text-center">Lewati</th>
                                 <th class="px-3 py-2">No Invoice</th>
                                 <th class="px-3 py-2">Klien</th>
                                 <th class="px-3 py-2">Tgl Bukti Potong</th>
@@ -94,9 +139,21 @@
                         </thead>
                         <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
                             @foreach ($ready as $item)
-                                <tr class="bg-white hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-gray-800/70">
+                                @php
+                                    $isSkipped = isset($skippedLookup[(int) ($item['invoice_id'] ?? 0)]);
+                                @endphp
+                                <tr class="{{ $isSkipped ? 'bg-gray-50/90 opacity-60 dark:bg-gray-800/50' : 'bg-white hover:bg-gray-50 dark:bg-gray-900 dark:hover:bg-gray-800/70' }}">
+                                    <td class="px-3 py-2 text-center">
+                                        <input
+                                            type="checkbox"
+                                            wire:model.live="skippedImportInvoiceIds"
+                                            value="{{ $item['invoice_id'] }}"
+                                            aria-label="Lewati {{ $item['invoice_number'] }}"
+                                            class="h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500 dark:border-gray-600 dark:bg-gray-800"
+                                        />
+                                    </td>
                                     <td class="px-3 py-2 font-medium text-gray-900 dark:text-white">
-                                        <div>{{ $item['invoice_number'] }}</div>
+                                        <div class="{{ $isSkipped ? 'line-through' : '' }}">{{ $item['invoice_number'] }}</div>
                                         <div class="mt-0.5 flex flex-wrap gap-1">
                                             @if (($item['row_count'] ?? 1) > 1)
                                                 <span class="inline-flex items-center rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">
@@ -121,7 +178,11 @@
                                         Rp {{ number_format($item['estimated_pph23'], 0, ',', '.') }}
                                     </td>
                                     <td class="px-3 py-2 text-right whitespace-nowrap">
-                                        @if (!empty($item['has_discrepancy']))
+                                        @if ($isSkipped)
+                                            <span class="inline-flex items-center rounded-md bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700 ring-1 ring-inset ring-gray-500/20 dark:bg-gray-800 dark:text-gray-300">
+                                                Ditandai Lewati
+                                            </span>
+                                        @elseif (!empty($item['has_discrepancy']))
                                             <span class="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-900/40 dark:text-amber-200">
                                                 Selisih {{ $item['diff'] > 0 ? '+' : '' }}Rp {{ number_format($item['diff'], 0, ',', '.') }}
                                             </span>

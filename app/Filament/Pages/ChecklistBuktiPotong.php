@@ -41,6 +41,27 @@ class ChecklistBuktiPotong extends Page implements HasTable
 
     public ?string $importError = null;
 
+    public array $skippedImportInvoiceIds = [];
+
+    public function skipDiscrepancyInvoices(): void
+    {
+        $discrepancyIds = collect($this->importPreview['ready'] ?? [])
+            ->where('has_discrepancy', true)
+            ->pluck('invoice_id')
+            ->map(fn ($id) => (string) $id)
+            ->all();
+
+        $this->skippedImportInvoiceIds = array_values(array_unique(array_merge(
+            array_map('strval', $this->skippedImportInvoiceIds),
+            $discrepancyIds
+        )));
+    }
+
+    public function clearSkippedImportInvoices(): void
+    {
+        $this->skippedImportInvoiceIds = [];
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -60,6 +81,7 @@ class ChecklistBuktiPotong extends Page implements HasTable
                 ->beforeFormFilled(function (): void {
                     $this->importPreview = null;
                     $this->importError = null;
+                    $this->skippedImportInvoiceIds = [];
                 })
                 ->form([
                     Forms\Components\Wizard::make([
@@ -112,9 +134,11 @@ class ChecklistBuktiPotong extends Page implements HasTable
                                 try {
                                     $this->importPreview = app(ChecklistBuktiPotongImportService::class)->preview($filePath);
                                     $this->importError = null;
+                                    $this->skippedImportInvoiceIds = [];
                                 } catch (\Throwable $e) {
                                     $this->importPreview = null;
                                     $this->importError = $e->getMessage();
+                                    $this->skippedImportInvoiceIds = [];
 
                                     Notification::make()
                                         ->title('Format Excel tidak valid')
@@ -134,6 +158,7 @@ class ChecklistBuktiPotong extends Page implements HasTable
                                     ->content(fn () => view('filament.components.checklist-pph23-import-preview', [
                                         'preview' => $this->importPreview,
                                         'error' => $this->importError,
+                                        'skippedInvoiceIds' => $this->skippedImportInvoiceIds,
                                     ])),
                             ]),
                     ])
@@ -158,15 +183,26 @@ class ChecklistBuktiPotong extends Page implements HasTable
                             return;
                         }
 
-                        $result = $service->execute($readyItems);
-                        $totalSkipped = $alreadySkippedInPreview + $result['skipped_count'];
+                        $result = $service->execute($readyItems, $this->skippedImportInvoiceIds);
+                        $alreadyTotalSkipped = $alreadySkippedInPreview + $result['skipped_count'];
+                        $manualSkippedCount = $result['manual_skipped_count'];
+
+                        if ($result['imported_count'] === 0) {
+                            Notification::make()
+                                ->title('Tidak ada data yang diimport')
+                                ->body("{$manualSkippedCount} invoice ditandai lewati dan {$alreadyTotalSkipped} invoice sudah ter-checklist.")
+                                ->warning()
+                                ->send();
+
+                            return;
+                        }
 
                         Notification::make()
                             ->title('Import Checklist Bukti Potong Selesai')
                             ->body(
                                 "{$result['imported_count']} invoice berhasil di-checklist (Rp "
                                 .number_format($result['imported_nominal'], 0, ',', '.')
-                                ."), {$totalSkipped} invoice sudah checklist dilewati."
+                                ."), {$alreadyTotalSkipped} sudah checklist & {$manualSkippedCount} ditandai lewati."
                             )
                             ->success()
                             ->send();
@@ -178,6 +214,7 @@ class ChecklistBuktiPotong extends Page implements HasTable
                         }
                         $this->importPreview = null;
                         $this->importError = null;
+                        $this->skippedImportInvoiceIds = [];
                     }
                 }),
         ];
@@ -205,13 +242,7 @@ class ChecklistBuktiPotong extends Page implements HasTable
     public static function getBaseQuery(): Builder
     {
         return Invoice::query()
-            ->where(function (Builder $query) {
-                $query->whereHas('client', function (Builder $q) {
-                    $q->where('type', 'pt');
-                })->orWhereHas('mou.client', function (Builder $q) {
-                    $q->where('type', 'pt');
-                });
-            });
+            ->where('invoice_type', 'pt');
     }
 
     public function getStats(): array

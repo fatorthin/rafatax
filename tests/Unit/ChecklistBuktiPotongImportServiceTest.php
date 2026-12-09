@@ -304,7 +304,18 @@ class ChecklistBuktiPotongImportServiceTest extends TestCase
         $this->assertNotNull($ptWithKkpClient);
         $this->assertSame(56122.0, $ptWithKkpClient['nominal']);
 
-        // Execute ready items (plus pass the already-checked ID manually to verify execute() also protects against overwrite)
+        // Render preview with manual skip checked on discrepancy invoice
+        $previewHtml = view('filament.components.checklist-pph23-import-preview', [
+            'preview' => $preview,
+            'error' => null,
+            'skippedInvoiceIds' => [(string) $invDiscId],
+        ])->render();
+
+        $this->assertStringContainsString('skippedImportInvoiceIds', $previewHtml);
+        $this->assertStringContainsString('Ditandai Lewati', $previewHtml);
+        $this->assertStringContainsString('1 sudah checklist &bull; 1 ditandai lewati', $previewHtml);
+
+        // Execute ready items with manual skip on $invDiscId (plus pass the already-checked ID manually to verify execute() protects against overwrite)
         $itemsToExecute = $preview['ready'];
         $itemsToExecute[] = [
             'invoice_id' => $invCheckedId,
@@ -312,11 +323,12 @@ class ChecklistBuktiPotongImportServiceTest extends TestCase
             'tgl_bukti_potong' => '2026-07-01',
         ];
 
-        $result = $service->execute($itemsToExecute);
+        $result = $service->execute($itemsToExecute, [(string) $invDiscId]);
 
-        $this->assertSame(3, $result['imported_count']);
+        $this->assertSame(2, $result['imported_count']);
         $this->assertSame(1, $result['skipped_count']);
-        $this->assertSame(140817.0 + 15306.0 + 56122.0, $result['imported_nominal']);
+        $this->assertSame(1, $result['manual_skipped_count']);
+        $this->assertSame(140817.0 + 56122.0, $result['imported_nominal']);
 
         // Verify DB updates
         $dbMulti = DB::table('invoices')->where('id', $invMultiId)->first();
@@ -324,10 +336,11 @@ class ChecklistBuktiPotongImportServiceTest extends TestCase
         $this->assertSame('2026-06-11', $dbMulti->tanggal_bukti_potong_pph23);
         $this->assertEquals(140817.0, $dbMulti->nominal_bukti_potong_pph23);
 
+        // Manually skipped discrepancy invoice must remain unchecked
         $dbDisc = DB::table('invoices')->where('id', $invDiscId)->first();
-        $this->assertEquals(1, $dbDisc->is_pph23_checked);
-        $this->assertSame('2026-06-01', $dbDisc->tanggal_bukti_potong_pph23);
-        $this->assertEquals(15306.0, $dbDisc->nominal_bukti_potong_pph23);
+        $this->assertEquals(0, $dbDisc->is_pph23_checked);
+        $this->assertNull($dbDisc->tanggal_bukti_potong_pph23);
+        $this->assertNull($dbDisc->nominal_bukti_potong_pph23);
 
         $dbPtKkp = DB::table('invoices')->where('id', $invPtWithKkpClientId)->first();
         $this->assertEquals(1, $dbPtKkp->is_pph23_checked);
