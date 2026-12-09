@@ -29,6 +29,7 @@ class Client extends Model
         'pph_4_reporting',
         'ppn_reporting',
         'spt_reporting',
+        'case_reporting',
         'status',
         'type',
     ];

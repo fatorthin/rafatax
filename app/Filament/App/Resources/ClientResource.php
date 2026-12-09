@@ -183,6 +183,9 @@ class ClientResource extends Resource
                         Forms\Components\Toggle::make('spt_reporting')
                             ->default(false)
                             ->label('SPT Tahunan Reporting'),
+                        Forms\Components\Toggle::make('case_reporting')
+                            ->default(false)
+                            ->label('Case Reporting'),
                     ]),
             ]);
     }
@@ -261,6 +264,13 @@ class ClientResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                Tables\Filters\SelectFilter::make('status')
+                    ->label('Status')
+                    ->options([
+                        'active' => 'Aktif',
+                        'inactive' => 'Tidak Aktif',
+                        'pending' => 'Pending',
+                    ]),
                 Tables\Filters\SelectFilter::make('grade')
                     ->options(fn () => Client::getFilterGradeOptions()),
                 Tables\Filters\SelectFilter::make('type')

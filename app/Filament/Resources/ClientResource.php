@@ -179,6 +179,9 @@ class ClientResource extends Resource
                         Forms\Components\Toggle::make('spt_reporting')
                             ->default(false)
                             ->label('SPT Tahunan Reporting'),
+                        Forms\Components\Toggle::make('case_reporting')
+                            ->default(false)
+                            ->label('Case Reporting'),
                     ]),
             ]);
     }
