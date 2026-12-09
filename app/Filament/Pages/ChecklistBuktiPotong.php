@@ -205,13 +205,7 @@ class ChecklistBuktiPotong extends Page implements HasTable
     public static function getBaseQuery(): Builder
     {
         return Invoice::query()
-            ->where(function (Builder $query) {
-                $query->whereHas('client', function (Builder $q) {
-                    $q->where('type', 'pt');
-                })->orWhereHas('mou.client', function (Builder $q) {
-                    $q->where('type', 'pt');
-                });
-            });
+            ->where('invoice_type', 'pt');
     }
 
     public function getStats(): array

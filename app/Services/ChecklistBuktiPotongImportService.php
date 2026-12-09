@@ -197,7 +197,7 @@ class ChecklistBuktiPotongImportService
                             'invoice_id' => $inv->id,
                             'client_name' => $inv->client_name,
                             'invoice_type' => $inv->invoice_type,
-                            'reason' => 'Invoice ditemukan di database, tetapi klien bukan bertipe PT pada daftar Checklist Bukti Potong',
+                            'reason' => 'Invoice ditemukan di database, tetapi tipe invoice bukan PT (' . strtoupper((string) $inv->invoice_type) . ')',
                         ]);
                     } else {
                         $notFound[] = array_merge($item, [

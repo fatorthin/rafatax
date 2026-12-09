@@ -178,8 +178,8 @@ class ChecklistBuktiPotongImportServiceTest extends TestCase
             'amount' => 1250000,
         ]);
 
-        // 4. Out-of-scope invoice (invoice_type = pt, but mou client type = kkp)
-        $invOutOfScopeId = DB::table('invoices')->insertGetId([
+        // 4. PT invoice whose MoU client is KKP -> must STILL be included because invoice_type = 'pt'
+        $invPtWithKkpClientId = DB::table('invoices')->insertGetId([
             'mou_id' => $kkpMouId,
             'invoice_number' => 'INV/001/PT/BTH/VI/2026',
             'invoice_date' => '2026-06-01',
@@ -190,8 +190,24 @@ class ChecklistBuktiPotongImportServiceTest extends TestCase
         ]);
         DB::table('cost_list_invoices')->insert([
             'mou_id' => $kkpMouId,
-            'invoice_id' => $invOutOfScopeId,
+            'invoice_id' => $invPtWithKkpClientId,
             'amount' => 2750000,
+        ]);
+
+        // 5. Out-of-scope invoice (invoice_type = 'kkp')
+        $invOutOfScopeId = DB::table('invoices')->insertGetId([
+            'mou_id' => $ptMouId,
+            'invoice_number' => 'INV/002/KKP/BTH/VI/2026',
+            'invoice_date' => '2026-06-01',
+            'invoice_type' => 'kkp',
+            'is_pph23_checked' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('cost_list_invoices')->insert([
+            'mou_id' => $ptMouId,
+            'invoice_id' => $invOutOfScopeId,
+            'amount' => 1000000,
         ]);
 
         // Build multi-sheet Excel where sheet 2 is active, so service must pick 'Rincian Bukti Potong'
@@ -232,15 +248,20 @@ class ChecklistBuktiPotongImportServiceTest extends TestCase
         $sheet->setCellValue('B7', 71429);
         $sheet->setCellValue('C7', 'INV/011/PT/BTH/II/2026');
 
-        // Row 8: Out-of-scope invoice
+        // Row 8: PT invoice with KKP client (included because invoice_type = 'pt')
         $sheet->setCellValue('A8', '6/30/2026');
         $sheet->setCellValue('B8', 56122);
         $sheet->setCellValue('C8', 'INV/001/PT/BTH/VI/2026');
 
-        // Row 9: Invalid row (bad date and nominal)
-        $sheet->setCellValue('A9', 'bukan-tanggal');
-        $sheet->setCellValue('B9', '-');
-        $sheet->setCellValue('C9', 'INV/999/PT/BTH/VI/2026');
+        // Row 9: Out-of-scope invoice (invoice_type = 'kkp')
+        $sheet->setCellValue('A9', '6/30/2026');
+        $sheet->setCellValue('B9', 20408);
+        $sheet->setCellValue('C9', 'INV/002/KKP/BTH/VI/2026');
+
+        // Row 10: Invalid row (bad date and nominal)
+        $sheet->setCellValue('A10', 'bukan-tanggal');
+        $sheet->setCellValue('B10', '-');
+        $sheet->setCellValue('C10', 'INV/999/PT/BTH/VI/2026');
 
         // Second sheet made active to verify sheet selection by name
         $secondSheet = $spreadsheet->createSheet();
@@ -255,8 +276,8 @@ class ChecklistBuktiPotongImportServiceTest extends TestCase
         $preview = $service->preview($filePath);
 
         $this->assertSame('Rincian Bukti Potong', $preview['sheet_name']);
-        $this->assertSame(8, $preview['total_data_rows']);
-        $this->assertSame(2, $preview['summary']['ready_count']);
+        $this->assertSame(9, $preview['total_data_rows']);
+        $this->assertSame(3, $preview['summary']['ready_count']);
         $this->assertSame(1, $preview['summary']['already_checked_count']);
         $this->assertSame(1, $preview['summary']['not_found_count']);
         $this->assertSame(1, $preview['summary']['out_of_scope_count']);
@@ -279,6 +300,10 @@ class ChecklistBuktiPotongImportServiceTest extends TestCase
         $this->assertSame('2026-06-01', $disc['tgl_bukti_potong']);
         $this->assertTrue($disc['has_discrepancy']);
 
+        $ptWithKkpClient = $readyByNumber->get('INV/001/PT/BTH/VI/2026');
+        $this->assertNotNull($ptWithKkpClient);
+        $this->assertSame(56122.0, $ptWithKkpClient['nominal']);
+
         // Execute ready items (plus pass the already-checked ID manually to verify execute() also protects against overwrite)
         $itemsToExecute = $preview['ready'];
         $itemsToExecute[] = [
@@ -289,9 +314,9 @@ class ChecklistBuktiPotongImportServiceTest extends TestCase
 
         $result = $service->execute($itemsToExecute);
 
-        $this->assertSame(2, $result['imported_count']);
+        $this->assertSame(3, $result['imported_count']);
         $this->assertSame(1, $result['skipped_count']);
-        $this->assertSame(140817.0 + 15306.0, $result['imported_nominal']);
+        $this->assertSame(140817.0 + 15306.0 + 56122.0, $result['imported_nominal']);
 
         // Verify DB updates
         $dbMulti = DB::table('invoices')->where('id', $invMultiId)->first();
@@ -304,13 +329,18 @@ class ChecklistBuktiPotongImportServiceTest extends TestCase
         $this->assertSame('2026-06-01', $dbDisc->tanggal_bukti_potong_pph23);
         $this->assertEquals(15306.0, $dbDisc->nominal_bukti_potong_pph23);
 
+        $dbPtKkp = DB::table('invoices')->where('id', $invPtWithKkpClientId)->first();
+        $this->assertEquals(1, $dbPtKkp->is_pph23_checked);
+        $this->assertSame('2026-06-30', $dbPtKkp->tanggal_bukti_potong_pph23);
+        $this->assertEquals(56122.0, $dbPtKkp->nominal_bukti_potong_pph23);
+
         // Already checked invoice must remain untouched
         $dbChecked = DB::table('invoices')->where('id', $invCheckedId)->first();
         $this->assertEquals(25510.0, $dbChecked->nominal_bukti_potong_pph23);
         $this->assertSame('2026-06-01', $dbChecked->tanggal_bukti_potong_pph23);
         $this->assertSame('https://example.com/bp-013', $dbChecked->link_bukti_potong_pph23);
 
-        // Out-of-scope invoice must remain unchecked
+        // Out-of-scope invoice (invoice_type = 'kkp') must remain unchecked
         $dbOutOfScope = DB::table('invoices')->where('id', $invOutOfScopeId)->first();
         $this->assertEquals(0, $dbOutOfScope->is_pph23_checked);
     }
