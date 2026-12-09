@@ -20,6 +20,9 @@
         + ($summary['out_of_scope_count'] ?? 0)
         + ($summary['ambiguous_count'] ?? 0)
         + ($summary['invalid_rows_count'] ?? 0);
+
+    $reportableCount = $manualSkippedCount + $alreadyCheckedCount + $unmatchedCount;
+    $targetPhone = $whatsappTarget ?? \App\Services\ChecklistBuktiPotongImportService::DEFAULT_WHATSAPP_REPORT_PHONE;
 @endphp
 
 @if (!empty($error))
@@ -79,6 +82,40 @@
                 <p class="mt-0.5 text-xs text-rose-700 dark:text-rose-300">Tidak diproses</p>
             </div>
         </div>
+
+        @if ($reportableCount > 0)
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-800 dark:bg-emerald-950/30">
+                <div class="text-xs text-emerald-900 dark:text-emerald-200">
+                    <p class="font-semibold">
+                        Laporan WhatsApp Data Dilewati / Sudah Checklist / Gagal ({{ $reportableCount }} item)
+                    </p>
+                    <p class="mt-0.5 text-emerald-700 dark:text-emerald-300">
+                        {{ $manualSkippedCount }} ditandai lewati &bull; {{ $alreadyCheckedCount }} sudah checklist &bull; {{ $unmatchedCount }} tidak dapat diimport
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    @if (!empty($whatsappReportSent))
+                        <span class="inline-flex items-center rounded-md bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200">
+                            Terkirim ke {{ $targetPhone }}
+                        </span>
+                    @endif
+                    <button
+                        type="button"
+                        wire:click="sendSkippedReportToWhatsapp"
+                        wire:loading.attr="disabled"
+                        wire:target="sendSkippedReportToWhatsapp"
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-60"
+                    >
+                        <span wire:loading.remove wire:target="sendSkippedReportToWhatsapp">
+                            {{ !empty($whatsappReportSent) ? 'Kirim Ulang ke WhatsApp' : 'Kirim ke WhatsApp Sekarang' }}
+                        </span>
+                        <span wire:loading wire:target="sendSkippedReportToWhatsapp">
+                            Mengirim...
+                        </span>
+                    </button>
+                </div>
+            </div>
+        @endif
 
         @if (empty($ready))
             <div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">

@@ -43,6 +43,15 @@ class ChecklistBuktiPotong extends Page implements HasTable
 
     public array $skippedImportInvoiceIds = [];
 
+    public bool $whatsappReportSent = false;
+
+    public string $whatsappTarget = ChecklistBuktiPotongImportService::DEFAULT_WHATSAPP_REPORT_PHONE;
+
+    public function updatedSkippedImportInvoiceIds(): void
+    {
+        $this->whatsappReportSent = false;
+    }
+
     public function skipDiscrepancyInvoices(): void
     {
         $discrepancyIds = collect($this->importPreview['ready'] ?? [])
@@ -55,11 +64,61 @@ class ChecklistBuktiPotong extends Page implements HasTable
             array_map('strval', $this->skippedImportInvoiceIds),
             $discrepancyIds
         )));
+        $this->whatsappReportSent = false;
     }
 
     public function clearSkippedImportInvoices(): void
     {
         $this->skippedImportInvoiceIds = [];
+        $this->whatsappReportSent = false;
+    }
+
+    public function sendSkippedReportToWhatsapp(): void
+    {
+        if (empty($this->importPreview)) {
+            Notification::make()
+                ->title('Belum ada data preview')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $targetPhone = trim((string) ($this->mountedActionsData[0]['whatsapp_target'] ?? $this->whatsappTarget));
+        if ($targetPhone === '') {
+            $targetPhone = ChecklistBuktiPotongImportService::DEFAULT_WHATSAPP_REPORT_PHONE;
+        }
+
+        $result = app(ChecklistBuktiPotongImportService::class)->sendSkippedReportToWhatsapp(
+            $this->importPreview,
+            $this->skippedImportInvoiceIds,
+            $targetPhone
+        );
+
+        if ($result['empty']) {
+            Notification::make()
+                ->title('Tidak ada data untuk dikirim')
+                ->body($result['message'])
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        if ($result['sent']) {
+            $this->whatsappReportSent = true;
+            Notification::make()
+                ->title('Laporan terkirim ke WhatsApp')
+                ->body("Daftar invoice yang dilewati / tidak dapat diimport berhasil dikirim ke {$targetPhone}.")
+                ->success()
+                ->send();
+        } else {
+            Notification::make()
+                ->title('Gagal mengirim ke WhatsApp')
+                ->body($result['message'] ?: 'Terjadi kesalahan saat menghubungi WhatsApp Gateway.')
+                ->danger()
+                ->send();
+        }
     }
 
     protected function getHeaderActions(): array
@@ -82,6 +141,8 @@ class ChecklistBuktiPotong extends Page implements HasTable
                     $this->importPreview = null;
                     $this->importError = null;
                     $this->skippedImportInvoiceIds = [];
+                    $this->whatsappReportSent = false;
+                    $this->whatsappTarget = ChecklistBuktiPotongImportService::DEFAULT_WHATSAPP_REPORT_PHONE;
                 })
                 ->form([
                     Forms\Components\Wizard::make([
@@ -135,10 +196,12 @@ class ChecklistBuktiPotong extends Page implements HasTable
                                     $this->importPreview = app(ChecklistBuktiPotongImportService::class)->preview($filePath);
                                     $this->importError = null;
                                     $this->skippedImportInvoiceIds = [];
+                                    $this->whatsappReportSent = false;
                                 } catch (\Throwable $e) {
                                     $this->importPreview = null;
                                     $this->importError = $e->getMessage();
                                     $this->skippedImportInvoiceIds = [];
+                                    $this->whatsappReportSent = false;
 
                                     Notification::make()
                                         ->title('Format Excel tidak valid')
@@ -159,7 +222,25 @@ class ChecklistBuktiPotong extends Page implements HasTable
                                         'preview' => $this->importPreview,
                                         'error' => $this->importError,
                                         'skippedInvoiceIds' => $this->skippedImportInvoiceIds,
+                                        'whatsappReportSent' => $this->whatsappReportSent,
+                                        'whatsappTarget' => $this->whatsappTarget,
                                     ])),
+                                Forms\Components\Grid::make(2)
+                                    ->schema([
+                                        Toggle::make('send_whatsapp_report')
+                                            ->label('Kirim data dilewati / sudah checklist / gagal ke WhatsApp saat Proses Import')
+                                            ->default(true)
+                                            ->inline(false),
+                                        TextInput::make('whatsapp_target')
+                                            ->label('Nomor WhatsApp Tujuan')
+                                            ->default(ChecklistBuktiPotongImportService::DEFAULT_WHATSAPP_REPORT_PHONE)
+                                            ->live(onBlur: true)
+                                            ->afterStateUpdated(function (?string $state): void {
+                                                $this->whatsappTarget = trim((string) $state) !== ''
+                                                    ? trim((string) $state)
+                                                    : ChecklistBuktiPotongImportService::DEFAULT_WHATSAPP_REPORT_PHONE;
+                                            }),
+                                    ]),
                             ]),
                     ])
                         ->submitAction(new HtmlString(
@@ -172,11 +253,45 @@ class ChecklistBuktiPotong extends Page implements HasTable
                     try {
                         $readyItems = $this->importPreview['ready'] ?? [];
                         $alreadySkippedInPreview = (int) ($this->importPreview['summary']['already_checked_count'] ?? 0);
+                        $shouldSendWa = (bool) ($data['send_whatsapp_report'] ?? false) && ! $this->whatsappReportSent;
+                        $targetPhone = trim((string) ($data['whatsapp_target'] ?? $this->whatsappTarget));
+                        if ($targetPhone === '') {
+                            $targetPhone = ChecklistBuktiPotongImportService::DEFAULT_WHATSAPP_REPORT_PHONE;
+                        }
+
+                        $sendWaReport = function () use ($service, $shouldSendWa, $targetPhone): ?string {
+                            if (! $shouldSendWa || empty($this->importPreview)) {
+                                return null;
+                            }
+
+                            $waResult = $service->sendSkippedReportToWhatsapp(
+                                $this->importPreview,
+                                $this->skippedImportInvoiceIds,
+                                $targetPhone
+                            );
+
+                            if ($waResult['empty']) {
+                                return null;
+                            }
+
+                            if ($waResult['sent']) {
+                                return " Laporan WA terkirim ke {$targetPhone}.";
+                            }
+
+                            Notification::make()
+                                ->title('Gagal mengirim laporan WhatsApp')
+                                ->body($waResult['message'] ?: 'Terjadi kesalahan saat menghubungi WhatsApp Gateway.')
+                                ->warning()
+                                ->send();
+
+                            return null;
+                        };
 
                         if (empty($readyItems)) {
+                            $waNote = $sendWaReport() ?? '';
                             Notification::make()
                                 ->title('Tidak ada data yang diimport')
-                                ->body("Semua invoice yang cocok sudah ter-checklist ({$alreadySkippedInPreview} dilewati) atau tidak ditemukan.")
+                                ->body("Semua invoice yang cocok sudah ter-checklist ({$alreadySkippedInPreview} dilewati) atau tidak ditemukan.{$waNote}")
                                 ->warning()
                                 ->send();
 
@@ -186,11 +301,12 @@ class ChecklistBuktiPotong extends Page implements HasTable
                         $result = $service->execute($readyItems, $this->skippedImportInvoiceIds);
                         $alreadyTotalSkipped = $alreadySkippedInPreview + $result['skipped_count'];
                         $manualSkippedCount = $result['manual_skipped_count'];
+                        $waNote = $sendWaReport() ?? '';
 
                         if ($result['imported_count'] === 0) {
                             Notification::make()
                                 ->title('Tidak ada data yang diimport')
-                                ->body("{$manualSkippedCount} invoice ditandai lewati dan {$alreadyTotalSkipped} invoice sudah ter-checklist.")
+                                ->body("{$manualSkippedCount} invoice ditandai lewati dan {$alreadyTotalSkipped} invoice sudah ter-checklist.{$waNote}")
                                 ->warning()
                                 ->send();
 
@@ -202,7 +318,7 @@ class ChecklistBuktiPotong extends Page implements HasTable
                             ->body(
                                 "{$result['imported_count']} invoice berhasil di-checklist (Rp "
                                 .number_format($result['imported_nominal'], 0, ',', '.')
-                                ."), {$alreadyTotalSkipped} sudah checklist & {$manualSkippedCount} ditandai lewati."
+                                ."), {$alreadyTotalSkipped} sudah checklist & {$manualSkippedCount} ditandai lewati.{$waNote}"
                             )
                             ->success()
                             ->send();
@@ -215,6 +331,7 @@ class ChecklistBuktiPotong extends Page implements HasTable
                         $this->importPreview = null;
                         $this->importError = null;
                         $this->skippedImportInvoiceIds = [];
+                        $this->whatsappReportSent = false;
                     }
                 }),
         ];

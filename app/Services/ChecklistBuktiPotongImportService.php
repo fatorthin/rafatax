@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Filament\Pages\ChecklistBuktiPotong;
 use App\Models\Invoice;
+use App\Services\WhatsAppGatewayService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,8 @@ class ChecklistBuktiPotongImportService
     public const TARGET_SHEET_NAME = 'Rincian Bukti Potong';
 
     public const DISCREPANCY_THRESHOLD = 10;
+
+    public const DEFAULT_WHATSAPP_REPORT_PHONE = '+62 819-9269-0202';
 
     /**
      * Parse and aggregate rows from an uploaded Excel/CSV file.
@@ -347,6 +350,135 @@ class ChecklistBuktiPotongImportService
                 'imported_nominal' => $importedNominal,
             ];
         });
+    }
+
+    /**
+     * Build a plain-text WhatsApp message listing manually skipped, already-checked,
+     * and unimportable items from a preview result. Returns null when nothing to report.
+     *
+     * @param array<int, int|string> $skipInvoiceIds
+     */
+    public function buildWhatsappSkippedReport(array $preview, array $skipInvoiceIds = []): ?string
+    {
+        $skipLookup = array_flip(array_map('intval', $skipInvoiceIds));
+
+        $manualSkipped = array_values(array_filter(
+            $preview['ready'] ?? [],
+            fn ($item) => isset($skipLookup[(int) ($item['invoice_id'] ?? 0)])
+        ));
+        $alreadyChecked = $preview['already_checked'] ?? [];
+        $problemInvoices = array_merge(
+            $preview['not_found'] ?? [],
+            $preview['out_of_scope'] ?? [],
+            $preview['ambiguous'] ?? []
+        );
+        $invalidRows = $preview['invalid_rows'] ?? [];
+
+        if (empty($manualSkipped) && empty($alreadyChecked) && empty($problemInvoices) && empty($invalidRows)) {
+            return null;
+        }
+
+        $lines = [
+            '*Laporan Data Dilewati - Checklist Bukti Potong PPh 23*',
+            'Waktu: ' . now()->format('d/m/Y H:i'),
+            'Sheet: ' . ($preview['sheet_name'] ?? self::TARGET_SHEET_NAME),
+        ];
+
+        if (!empty($manualSkipped)) {
+            $lines[] = '';
+            $lines[] = '*1. Ditandai Lewati (Perlu Konfirmasi) - ' . count($manualSkipped) . ' invoice:*';
+            foreach ($manualSkipped as $item) {
+                $tgl = !empty($item['tgl_bukti_potong'])
+                    ? Carbon::parse($item['tgl_bukti_potong'])->format('d/m/Y')
+                    : '-';
+                $nominal = number_format((float) ($item['nominal'] ?? 0), 0, ',', '.');
+                $client = $item['client_name'] ?: '-';
+                $line = "- {$item['invoice_number']} | {$client} | Tgl: {$tgl} | Excel: Rp {$nominal}";
+
+                if (!empty($item['has_discrepancy'])) {
+                    $est = number_format((float) ($item['estimated_pph23'] ?? 0), 0, ',', '.');
+                    $diffVal = (float) ($item['diff'] ?? 0);
+                    $diffPrefix = $diffVal > 0 ? '+' : '-';
+                    $diffFormatted = number_format(abs($diffVal), 0, ',', '.');
+                    $line .= " (Est: Rp {$est}, Selisih: {$diffPrefix}Rp {$diffFormatted})";
+                }
+
+                $lines[] = $line;
+            }
+        }
+
+        if (!empty($alreadyChecked)) {
+            $lines[] = '';
+            $lines[] = '*2. Sudah Ter-checklist Sebelumnya - ' . count($alreadyChecked) . ' invoice:*';
+            foreach ($alreadyChecked as $item) {
+                $client = $item['client_name'] ?: '-';
+                $dbTgl = !empty($item['db_tanggal_bukti_potong'])
+                    ? Carbon::parse($item['db_tanggal_bukti_potong'])->format('d/m/Y')
+                    : '-';
+                $dbNom = number_format((float) ($item['db_nominal_bukti_potong'] ?? 0), 0, ',', '.');
+                $excelTgl = !empty($item['tgl_bukti_potong'])
+                    ? Carbon::parse($item['tgl_bukti_potong'])->format('d/m/Y')
+                    : '-';
+                $excelNom = number_format((float) ($item['nominal'] ?? 0), 0, ',', '.');
+
+                $lines[] = "- {$item['invoice_number']} | {$client} | Sistem: {$dbTgl} (Rp {$dbNom}) | Excel: {$excelTgl} (Rp {$excelNom})";
+            }
+        }
+
+        $unimportableCount = count($problemInvoices) + count($invalidRows);
+        if ($unimportableCount > 0) {
+            $lines[] = '';
+            $lines[] = "*3. Tidak Dapat Diimport - {$unimportableCount} item:*";
+
+            foreach ($problemInvoices as $item) {
+                $tgl = !empty($item['tgl_bukti_potong'])
+                    ? Carbon::parse($item['tgl_bukti_potong'])->format('d/m/Y')
+                    : '-';
+                $nominal = number_format((float) ($item['nominal'] ?? 0), 0, ',', '.');
+                $lines[] = "- {$item['no_invoice']} | Tgl: {$tgl} | Rp {$nominal} ({$item['reason']})";
+            }
+
+            foreach ($invalidRows as $row) {
+                $noInv = $row['no_invoice'] ?: '-';
+                $lines[] = "- Baris #{$row['row']} | {$noInv} ({$row['reason']})";
+            }
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Send the skipped/already-checked/unimportable summary via WhatsAppGatewayService.
+     *
+     * @param array<int, int|string> $skipInvoiceIds
+     * @return array{sent: bool, empty: bool, message: string, text?: string}
+     */
+    public function sendSkippedReportToWhatsapp(
+        array $preview,
+        array $skipInvoiceIds = [],
+        string $phone = self::DEFAULT_WHATSAPP_REPORT_PHONE,
+        ?WhatsAppGatewayService $gateway = null
+    ): array {
+        $message = $this->buildWhatsappSkippedReport($preview, $skipInvoiceIds);
+
+        if ($message === null) {
+            return [
+                'sent' => false,
+                'empty' => true,
+                'message' => 'Tidak ada data yang dilewati, sudah checklist, atau gagal import untuk dikirim.',
+            ];
+        }
+
+        $targetPhone = trim($phone) !== '' ? $phone : self::DEFAULT_WHATSAPP_REPORT_PHONE;
+        $wa = $gateway ?? app(WhatsAppGatewayService::class);
+        $response = $wa->sendMessage($targetPhone, $message);
+
+        return [
+            'sent' => (bool) ($response['success'] ?? false),
+            'empty' => false,
+            'message' => (string) ($response['message'] ?? ''),
+            'text' => $message,
+        ];
     }
 
     /**

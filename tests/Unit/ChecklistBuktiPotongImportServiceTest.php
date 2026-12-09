@@ -3,10 +3,12 @@
 namespace Tests\Unit;
 
 use App\Services\ChecklistBuktiPotongImportService;
+use App\Services\WhatsAppGatewayService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
+use Mockery;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -314,6 +316,34 @@ class ChecklistBuktiPotongImportServiceTest extends TestCase
         $this->assertStringContainsString('skippedImportInvoiceIds', $previewHtml);
         $this->assertStringContainsString('Ditandai Lewati', $previewHtml);
         $this->assertStringContainsString('1 sudah checklist &bull; 1 ditandai lewati', $previewHtml);
+        $this->assertStringContainsString('sendSkippedReportToWhatsapp', $previewHtml);
+
+        // Verify WhatsApp report text and sending to default target (+62 819-9269-0202)
+        $reportText = $service->buildWhatsappSkippedReport($preview, [(string) $invDiscId]);
+        $this->assertNotNull($reportText);
+        $this->assertStringContainsString('1. Ditandai Lewati (Perlu Konfirmasi) - 1 invoice:', $reportText);
+        $this->assertStringContainsString('INV/065/PT/BTH/V/2026', $reportText);
+        $this->assertStringContainsString('2. Sudah Ter-checklist Sebelumnya - 1 invoice:', $reportText);
+        $this->assertStringContainsString('INV/013/PT/BTH/V/2026', $reportText);
+        $this->assertStringContainsString('3. Tidak Dapat Diimport - 3 item:', $reportText);
+        $this->assertStringContainsString('INV/011/PT/BTH/II/2026', $reportText);
+        $this->assertStringContainsString('INV/002/KKP/BTH/VI/2026', $reportText);
+        $this->assertStringContainsString('Baris #10', $reportText);
+
+        $mockGateway = Mockery::mock(WhatsAppGatewayService::class);
+        $mockGateway->shouldReceive('sendMessage')
+            ->once()
+            ->with('+62 819-9269-0202', $reportText)
+            ->andReturn(['success' => true, 'message' => 'Pesan berhasil terkirim']);
+
+        $waResult = $service->sendSkippedReportToWhatsapp(
+            $preview,
+            [(string) $invDiscId],
+            ChecklistBuktiPotongImportService::DEFAULT_WHATSAPP_REPORT_PHONE,
+            $mockGateway
+        );
+        $this->assertTrue($waResult['sent']);
+        $this->assertFalse($waResult['empty']);
 
         // Execute ready items with manual skip on $invDiscId (plus pass the already-checked ID manually to verify execute() protects against overwrite)
         $itemsToExecute = $preview['ready'];
@@ -402,5 +432,27 @@ class ChecklistBuktiPotongImportServiceTest extends TestCase
 
         $this->assertStringContainsString('Rincian Bukti Potong', $html);
         $this->assertStringContainsString('INV/001/PT/BTH/V/2026', $html);
+    }
+
+    public function test_build_whatsapp_skipped_report_returns_null_when_nothing_to_report(): void
+    {
+        $service = new ChecklistBuktiPotongImportService();
+        $emptyPreview = [
+            'sheet_name' => 'Rincian Bukti Potong',
+            'ready' => [
+                ['invoice_id' => 1, 'invoice_number' => 'INV/001/PT/BTH/V/2026'],
+            ],
+            'already_checked' => [],
+            'not_found' => [],
+            'out_of_scope' => [],
+            'ambiguous' => [],
+            'invalid_rows' => [],
+        ];
+
+        $this->assertNull($service->buildWhatsappSkippedReport($emptyPreview, []));
+
+        $res = $service->sendSkippedReportToWhatsapp($emptyPreview, []);
+        $this->assertFalse($res['sent']);
+        $this->assertTrue($res['empty']);
     }
 }
