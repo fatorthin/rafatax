@@ -54,16 +54,23 @@ class EofficeLetterTemplateResource extends Resource
                             ->unique(ignoreRecord: true, modifyRuleUsing: fn ($rule) => $rule->whereNull('deleted_at'))
                             ->helperText('Slug unik internal untuk identifikasi template.'),
                         Forms\Components\TextInput::make('document_title')
-                            ->label('Judul Cetak Surat')
+                            ->label('Judul Cetak Surat (Default)')
                             ->required()
                             ->maxLength(255)
-                            ->placeholder('Contoh: TANDA TERIMA'),
+                            ->placeholder('Contoh: TANDA TERIMA')
+                            ->helperText('Judul bawaan yang tercetak pada bagian atas surat.'),
                         Forms\Components\Select::make('form_type')
                             ->label('Jenis Struktur Form')
                             ->options(EofficeLetterTemplate::getFormTypeOptions())
                             ->default(EofficeLetterTemplate::FORM_RICH_TEXT)
                             ->required()
                             ->live(),
+                        Forms\Components\TagsInput::make('document_title_options')
+                            ->label('Opsi Pilihan Judul Cetak (Opsional)')
+                            ->placeholder('Ketik judul lalu tekan Enter, contoh: SERAH TERIMA DOKUMEN')
+                            ->helperText('Tambahkan lebih dari satu opsi (misal: TANDA TERIMA dan SERAH TERIMA DOKUMEN) agar pembuat surat bisa memilih judul saat membuat surat.')
+                            ->reorderable()
+                            ->columnSpanFull(),
                         Forms\Components\Select::make('company_type')
                             ->label('Dukungan Kop Surat')
                             ->options([
@@ -181,6 +188,13 @@ class EofficeLetterTemplateResource extends Resource
                     ->weight('bold'),
                 Tables\Columns\TextColumn::make('document_title')
                     ->label('Judul Cetak')
+                    ->description(function (EofficeLetterTemplate $record): ?string {
+                        $options = $record->getTitleOptions();
+
+                        return count($options) > 1
+                            ? 'Opsi: ' . implode(' / ', $options)
+                            : null;
+                    })
                     ->searchable(),
                 Tables\Columns\TextColumn::make('form_type')
                     ->label('Struktur')

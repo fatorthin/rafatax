@@ -12,7 +12,7 @@
     @endphp
 
     <div class="doc-header">
-        <div class="doc-title">{{ $letter->template?->document_title ?: 'TANDA TERIMA' }}</div>
+        <div class="doc-title">{{ $letter->resolved_document_title }}</div>
         <div class="doc-number">NO. {{ $displayNumber }}</div>
     </div>
 

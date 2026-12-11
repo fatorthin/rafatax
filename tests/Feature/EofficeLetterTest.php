@@ -20,6 +20,7 @@ use App\Services\EofficeNumberGenerator;
 use Database\Seeders\EofficeLetterTemplateSeeder;
 use Database\Seeders\PermissionSeeder;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Repeater;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
@@ -116,6 +117,9 @@ class EofficeLetterTest extends TestCase
 
         $letterMigration = require database_path('migrations/2026_12_09_153510_create_eoffice_letters_table.php');
         $letterMigration->up();
+
+        $titleOptionsMigration = require database_path('migrations/2026_12_11_150000_add_document_title_options_to_eoffice_tables.php');
+        $titleOptionsMigration->up();
     }
 
     public function test_number_generator_formats_pt_and_kkp_independently(): void
@@ -250,6 +254,7 @@ class EofficeLetterTest extends TestCase
         Livewire::test(AdminCreateEofficeLetter::class)
             ->assertSuccessful()
             ->assertFormSet([
+                'document_title' => 'TANDA TERIMA',
                 'company_type' => 'pt',
                 'letter_city' => 'Sukoharjo',
             ]);
@@ -263,34 +268,43 @@ class EofficeLetterTest extends TestCase
 
         $expectedKkpNumber = sprintf('001/KKP.AO/TIM/%s/%s', EofficeNumberGenerator::getRomanMonth(now()->month), now()->year);
 
-        Livewire::test(AppCreateEofficeLetter::class)
-            ->assertSuccessful()
-            ->fillForm([
-                'client_input_type' => 'database',
-                'client_id' => $kkpClient->id,
-                'payload' => [
-                    'purpose' => 'administrasi perpajakan',
-                    'delivery_type' => 'hardfile',
-                    'items' => [
-                        [
-                            'title' => 'Data Hardfile CV BINTANG TERANG, meliputi:',
-                            'sub_items' => [
-                                ['text' => 'File SPT Masa PPN 2025'],
+        $undoRepeaterFake = Repeater::fake();
+
+        try {
+            Livewire::test(AppCreateEofficeLetter::class)
+                ->assertSuccessful()
+                ->fillForm([
+                    'document_title' => 'SERAH TERIMA DOKUMEN',
+                    'client_input_type' => 'database',
+                    'client_id' => $kkpClient->id,
+                    'payload' => [
+                        'purpose' => 'administrasi perpajakan',
+                        'delivery_type' => 'hardfile',
+                        'items' => [
+                            [
+                                'title' => 'Data Hardfile CV BINTANG TERANG, meliputi:',
+                                'sub_items' => [
+                                    ['text' => 'File SPT Masa PPN 2025'],
+                                ],
                             ],
                         ],
                     ],
-                ],
-            ])
-            ->assertFormSet([
-                'client_name' => 'CV BINTANG TERANG',
-                'client_npwp' => '1122334455667788',
-                'company_type' => 'kkp',
-                'letter_number' => $expectedKkpNumber,
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors();
+                ])
+                ->assertFormSet([
+                    'document_title' => 'SERAH TERIMA DOKUMEN',
+                    'client_name' => 'CV BINTANG TERANG',
+                    'client_npwp' => '1122334455667788',
+                    'company_type' => 'kkp',
+                    'letter_number' => $expectedKkpNumber,
+                ])
+                ->call('create')
+                ->assertHasNoFormErrors();
+        } finally {
+            $undoRepeaterFake();
+        }
 
         $this->assertDatabaseHas('eoffice_letters', [
+            'document_title' => 'SERAH TERIMA DOKUMEN',
             'letter_number' => $expectedKkpNumber,
             'company_type' => 'kkp',
             'client_name' => 'CV BINTANG TERANG',
@@ -305,10 +319,16 @@ class EofficeLetterTest extends TestCase
         $admin->roles()->attach($adminRole);
         $this->actingAs($admin);
 
-        // 1. KKP handover receipt with 3 signatures
+        // 1. KKP handover receipt with 3 signatures and custom selected title
         $handoverTemplate = EofficeLetterTemplate::where('code', 'tanda-terima-serah-terima')->firstOrFail();
+        $this->assertSame([
+            'TANDA TERIMA' => 'TANDA TERIMA',
+            'SERAH TERIMA DOKUMEN' => 'SERAH TERIMA DOKUMEN',
+        ], $handoverTemplate->getTitleOptions());
+
         $kkpLetter = EofficeLetter::create([
             'letter_template_id' => $handoverTemplate->id,
+            'document_title' => 'SERAH TERIMA DOKUMEN',
             'letter_number' => '001/KKP.AO/TIM/VIII/2026',
             'company_type' => 'kkp',
             'client_input_type' => 'manual',
@@ -336,8 +356,15 @@ class EofficeLetterTest extends TestCase
             ],
         ]);
 
+        $renderedHtml = view('pdf.eoffice.templates.handover-receipt', [
+            'letter' => $kkpLetter->load('template'),
+            'title' => $kkpLetter->resolved_document_title,
+        ])->render();
+        $this->assertStringContainsString('SERAH TERIMA DOKUMEN', $renderedHtml);
+
         $kkpResponse = $this->get(route('eoffice.letters.download', $kkpLetter));
         $kkpResponse->assertOk();
+        $this->assertStringContainsString('SERAH-TERIMA-DOKUMEN-', (string) $kkpResponse->headers->get('content-disposition'));
         $this->assertStringStartsWith('%PDF', $kkpResponse->getContent());
 
         // 2. Future custom rich_text template

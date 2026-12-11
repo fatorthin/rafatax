@@ -65,6 +65,17 @@ class EofficeLetterResource extends Resource
                                 return;
                             }
 
+                            $newTitleOptions = $template->getTitleOptions();
+                            $currentTitle = trim((string) ($get('document_title') ?? ''));
+
+                            if (
+                                $operation === 'create'
+                                || $currentTitle === ''
+                                || (count($newTitleOptions) > 1 && ! array_key_exists($currentTitle, $newTitleOptions))
+                            ) {
+                                $set('document_title', $template->document_title ?: 'TANDA TERIMA');
+                            }
+
                             if ($operation === 'create') {
                                 $set('letter_city', $template->default_city ?: 'Sukoharjo');
 
@@ -82,6 +93,34 @@ class EofficeLetterResource extends Resource
                             }
 
                             self::refreshLetterNumber($get, $set, forceNew: $operation === 'create');
+                        }),
+
+                    Forms\Components\Radio::make('document_title')
+                        ->label('Judul Cetak Surat')
+                        ->options(fn (Forms\Get $get, ?string $state): array => self::getDocumentTitleOptions($get, $state))
+                        ->default(fn () => $defaultTemplate?->document_title ?: 'TANDA TERIMA')
+                        ->inline()
+                        ->required(fn (Forms\Get $get): bool => self::hasMultipleTitleOptions($get))
+                        ->visible(fn (Forms\Get $get): bool => self::hasMultipleTitleOptions($get))
+                        ->dehydrated(fn (Forms\Get $get): bool => self::hasMultipleTitleOptions($get))
+                        ->afterStateHydrated(function (Forms\Components\Radio $component, $state, ?EofficeLetter $record) {
+                            if (blank($state) && $record) {
+                                $component->state($record->resolved_document_title);
+                            }
+                        })
+                        ->helperText('Pilih judul yang akan tercetak pada bagian atas surat.'),
+
+                    Forms\Components\TextInput::make('document_title')
+                        ->label('Judul Cetak Surat')
+                        ->default(fn () => $defaultTemplate?->document_title ?: 'TANDA TERIMA')
+                        ->maxLength(255)
+                        ->required(fn (Forms\Get $get): bool => ! self::hasMultipleTitleOptions($get))
+                        ->visible(fn (Forms\Get $get): bool => ! self::hasMultipleTitleOptions($get))
+                        ->dehydrated(fn (Forms\Get $get): bool => ! self::hasMultipleTitleOptions($get))
+                        ->afterStateHydrated(function (Forms\Components\TextInput $component, $state, ?EofficeLetter $record) {
+                            if (blank($state) && $record) {
+                                $component->state($record->resolved_document_title);
+                            }
                         }),
 
                     Forms\Components\Radio::make('company_type')
@@ -132,25 +171,22 @@ class EofficeLetterResource extends Resource
                                 })
                         ),
 
-                    Forms\Components\Grid::make(2)
-                        ->schema([
-                            Forms\Components\TextInput::make('letter_city')
-                                ->label('Tempat / Kota')
-                                ->default($defaultTemplate?->default_city ?: 'Sukoharjo')
-                                ->required()
-                                ->maxLength(100),
+                    Forms\Components\TextInput::make('letter_city')
+                        ->label('Tempat / Kota')
+                        ->default($defaultTemplate?->default_city ?: 'Sukoharjo')
+                        ->required()
+                        ->maxLength(100),
 
-                            Forms\Components\DatePicker::make('letter_date')
-                                ->label('Tanggal Surat')
-                                ->native(false)
-                                ->displayFormat('d F Y')
-                                ->default(now()->format('Y-m-d'))
-                                ->required()
-                                ->live()
-                                ->afterStateUpdated(function (Forms\Get $get, Forms\Set $set) {
-                                    self::refreshLetterNumber($get, $set);
-                                }),
-                        ]),
+                    Forms\Components\DatePicker::make('letter_date')
+                        ->label('Tanggal Surat')
+                        ->native(false)
+                        ->displayFormat('d F Y')
+                        ->default(now()->format('Y-m-d'))
+                        ->required()
+                        ->live()
+                        ->afterStateUpdated(function (Forms\Get $get, Forms\Set $set) {
+                            self::refreshLetterNumber($get, $set);
+                        }),
                 ]),
 
             Forms\Components\Section::make('Data Klien')
@@ -379,6 +415,13 @@ class EofficeLetterResource extends Resource
                     ->color('info')
                     ->searchable()
                     ->sortable(),
+                Tables\Columns\TextColumn::make('document_title')
+                    ->label('Judul Surat')
+                    ->getStateUsing(fn (EofficeLetter $record): string => $record->resolved_document_title)
+                    ->badge()
+                    ->color(fn (string $state): string => str_contains(strtoupper($state), 'SERAH TERIMA') ? 'success' : 'gray')
+                    ->searchable()
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('company_type')
                     ->label('Kop')
                     ->badge()
@@ -551,6 +594,33 @@ class EofficeLetterResource extends Resource
         }
 
         return $template->form_type === EofficeLetterTemplate::FORM_HANDOVER_RECEIPT;
+    }
+
+    protected static function hasMultipleTitleOptions(Forms\Get $get): bool
+    {
+        $template = self::resolveTemplate($get('letter_template_id'));
+
+        if (! $template) {
+            return false;
+        }
+
+        return count($template->getTitleOptions()) > 1;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected static function getDocumentTitleOptions(Forms\Get $get, ?string $currentState = null): array
+    {
+        $template = self::resolveTemplate($get('letter_template_id'));
+        $options = $template ? $template->getTitleOptions() : [];
+
+        $current = trim((string) ($currentState ?? $get('document_title') ?? ''));
+        if ($current !== '' && ! empty($options) && ! array_key_exists($current, $options)) {
+            $options[$current] = $current;
+        }
+
+        return $options;
     }
 
     protected static function refreshLetterNumber(Forms\Get $get, Forms\Set $set, bool $forceNew = false): void

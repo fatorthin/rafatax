@@ -14,6 +14,10 @@ class EofficeLetterTemplateSeeder extends Seeder
             [
                 'name' => 'Tanda Terima / Serah Terima Data Klien',
                 'document_title' => 'TANDA TERIMA',
+                'document_title_options' => [
+                    'TANDA TERIMA',
+                    'SERAH TERIMA DOKUMEN',
+                ],
                 'form_type' => EofficeLetterTemplate::FORM_HANDOVER_RECEIPT,
                 'company_type' => 'both',
                 'number_pattern_pt' => '{SEQ}/PT.AOK/TIM/{ROMAN}/{YEAR}',

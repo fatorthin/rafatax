@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $title ?? ($letter->template?->document_title ?? 'Surat E-Office') }} - {{ $letter->letter_number }}</title>
+    <title>{{ $title ?? $letter->resolved_document_title }} - {{ $letter->letter_number }}</title>
     <style>
         @page {
             size: A4 portrait;

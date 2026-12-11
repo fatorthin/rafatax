@@ -58,9 +58,11 @@ class EofficeLetterPdfController extends Controller
             default => 'pdf.eoffice.templates.rich-text',
         };
 
+        $resolvedTitle = $letter->resolved_document_title;
+
         $pdf = Pdf::loadView($view, [
             'letter' => $letter,
-            'title' => $letter->template?->document_title ?? 'Surat E-Office',
+            'title' => $resolvedTitle,
         ])
             ->setPaper('a4', 'portrait')
             ->setOption([
@@ -72,7 +74,7 @@ class EofficeLetterPdfController extends Controller
 
         $cleanNumber = preg_replace('/[^A-Za-z0-9_\-]/', '-', $letter->letter_number ?: (string) $letter->id);
         $cleanClient = preg_replace('/[^A-Za-z0-9_\-]/', '-', $letter->client_name ?: 'Client');
-        $cleanPrefix = preg_replace('/[^A-Za-z0-9_\-]/', '-', $letter->template?->document_title ?: 'Surat');
+        $cleanPrefix = preg_replace('/[^A-Za-z0-9_\-]/', '-', $resolvedTitle ?: 'Surat');
 
         $filename = "{$cleanPrefix}-{$cleanNumber}-{$cleanClient}.pdf";
 
