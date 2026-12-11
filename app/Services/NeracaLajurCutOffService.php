@@ -122,11 +122,11 @@ class NeracaLajurCutOffService
 
             // Akun Neraca lainnya: hitung saldo setelah AJE
             $totalDebit = (float) $item->neraca_awal_debit + (float) $item->kas_besar_debit +
-                (float) $item->kas_kecil_debit + (float) $item->bank_debit +
+                (float) $item->kas_kecil_debit + (float) $item->bank_debit + (float) ($item->bmt_debit ?? 0) +
                 (float) $item->jurnal_pendapatan_debit + (float) $item->jurnal_umum_debit;
 
             $totalKredit = (float) $item->neraca_awal_kredit + (float) $item->kas_besar_kredit +
-                (float) $item->kas_kecil_kredit + (float) $item->bank_kredit +
+                (float) $item->kas_kecil_kredit + (float) $item->bank_kredit + (float) ($item->bmt_kredit ?? 0) +
                 (float) $item->jurnal_pendapatan_kredit + (float) $item->jurnal_umum_kredit;
 
             $selisihSebelumAJE = $totalDebit - $totalKredit;

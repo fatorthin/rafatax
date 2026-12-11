@@ -35,7 +35,7 @@ class CashReference extends Model implements Sortable
      */
     public static function getPtBankIds(): array
     {
-        return [1, 4, 11]; // BCA PT, BCA 436, BMT TUMANG
+        return [1, 4]; // BCA PT, BCA 436
     }
 
     /**
@@ -43,7 +43,7 @@ class CashReference extends Model implements Sortable
      */
     public static function getKkpBankIds(): array
     {
-        return [2, 12]; // BCA 425, BMT MM (BCA 140 non-aktif)
+        return [2]; // BCA 425 (BCA 140 non-aktif)
     }
 
     /**
@@ -51,7 +51,31 @@ class CashReference extends Model implements Sortable
      */
     public static function getAllBankIds(int $year = 2026): array
     {
-        return $year >= 2026 ? [1, 2, 4, 11, 12] : [1, 2, 3, 4];
+        return $year >= 2026 ? [1, 2, 4] : [1, 2, 3, 4];
+    }
+
+    /**
+     * Rekening BMT aktif milik PT.
+     */
+    public static function getPtBmtIds(): array
+    {
+        return [11]; // BMT TUMANG
+    }
+
+    /**
+     * Rekening BMT aktif milik KKP.
+     */
+    public static function getKkpBmtIds(): array
+    {
+        return [12]; // BMT MM
+    }
+
+    /**
+     * Seluruh Rekening BMT aktif.
+     */
+    public static function getAllBmtIds(): array
+    {
+        return [11, 12];
     }
 
     /**
