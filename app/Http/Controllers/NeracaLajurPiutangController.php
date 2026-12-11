@@ -844,16 +844,16 @@ class NeracaLajurPiutangController extends Controller
 
         // 2. Penerimaan Kas/Bank dari Piutang
         if ($isSeparated && $entity === 'pt') {
-            $cashReferenceIds = [1, 4, 9, 10];
+            $cashReferenceIds = [1, 4, 9, 10, 11];
         } elseif ($isSeparated && $entity === 'kkp') {
-            $cashReferenceIds = [2, 6, 7];
+            $cashReferenceIds = [2, 6, 7, 12];
         } else {
             if ($year == 2026 && $month < 4) {
                 $cashReferenceIds = [1, 2, 3, 4, 6, 7, 9];
             } elseif ($year < 2026) {
                 $cashReferenceIds = [1, 2, 3, 4, 5, 6, 7, 9];
             } else {
-                $cashReferenceIds = [1, 2, 4, 6, 7, 9, 10];
+                $cashReferenceIds = [1, 2, 4, 6, 7, 9, 10, 11, 12];
             }
         }
 
@@ -1291,9 +1291,9 @@ class NeracaLajurPiutangController extends Controller
         $isSeparated = ($year > 2026) || ($year == 2026 && $month >= 4);
 
         if ($isSeparated && $entity === 'pt') {
-            $bankCashReferenceIds = [1, 4]; // BCA PT, BCA 436
+            $bankCashReferenceIds = [1, 4, 11]; // BCA PT, BCA 436, BMT TUMANG
         } elseif ($isSeparated && $entity === 'kkp') {
-            $bankCashReferenceIds = [2]; // BCA 425
+            $bankCashReferenceIds = [2, 12]; // BCA 425, BMT MM
         } else {
             if ($year == 2026 && $month < 4) {
                 // Sebelum cut-off April 2026: BCA 140 (3) masih ada transaksi, Mandiri (5) diexclude
@@ -1302,7 +1302,7 @@ class NeracaLajurPiutangController extends Controller
                 $bankCashReferenceIds = [1, 2, 3, 4, 5];
             } else {
                 // Mulai April 2026 konsolidasi: BCA 140 (3) dan Mandiri (5) sudah non-aktif
-                $bankCashReferenceIds = [1, 2, 4];
+                $bankCashReferenceIds = [1, 2, 4, 11, 12]; // BCA PT, BCA 425, BCA 436, BMT TUMANG, BMT MM
             }
         }
 
@@ -1403,6 +1403,32 @@ class NeracaLajurPiutangController extends Controller
                     $query->whereRaw('1 = 0');
                 } else {
                     $query->where('cash_reference_id', 5);
+                    if ($type === 'debit') {
+                        $query->where('debit_amount', '>', 0);
+                    } else {
+                        $query->where('credit_amount', '>', 0);
+                    }
+                }
+            } elseif ($coa->code === 'AO-102.6') {
+                $isBankDirectAccount = true;
+                $directCashReferenceId = 11;
+                if (!in_array(11, $bankCashReferenceIds)) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->where('cash_reference_id', 11);
+                    if ($type === 'debit') {
+                        $query->where('debit_amount', '>', 0);
+                    } else {
+                        $query->where('credit_amount', '>', 0);
+                    }
+                }
+            } elseif ($coa->code === 'AO-102.7') {
+                $isBankDirectAccount = true;
+                $directCashReferenceId = 12;
+                if (!in_array(12, $bankCashReferenceIds)) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->where('cash_reference_id', 12);
                     if ($type === 'debit') {
                         $query->where('debit_amount', '>', 0);
                     } else {

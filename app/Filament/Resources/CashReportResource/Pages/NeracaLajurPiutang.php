@@ -611,9 +611,9 @@ class NeracaLajurPiutang extends Page implements HasTable
         $targetEnt = strtoupper($this->entity);
 
         if ($isSeparated && $this->entity === 'pt') {
-            $bankCashReferenceIds = [1, 4, 10]; // BCA PT, BCA 436
+            $bankCashReferenceIds = [1, 4, 11]; // BCA PT, BCA 436, BMT TUMANG
         } elseif ($isSeparated && $this->entity === 'kkp') {
-            $bankCashReferenceIds = [2]; // BCA 425
+            $bankCashReferenceIds = [2, 12]; // BCA 425, BMT MM
         } else {
             if ($this->year == 2026 && $this->month < 4) {
                 // Sebelum cut-off April 2026: BCA 140 (3) masih aktif & ada transaksi, Mandiri (5) sudah diexclude
@@ -622,7 +622,7 @@ class NeracaLajurPiutang extends Page implements HasTable
                 $bankCashReferenceIds = [1, 2, 3, 4, 5];
             } else {
                 // Mulai April 2026 konsolidasi: BCA 140 (3) dan Mandiri (5) sudah non-aktif
-                $bankCashReferenceIds = [1, 2, 4, 11];
+                $bankCashReferenceIds = [1, 2, 4, 11, 12]; // BCA PT, BCA 425, BCA 436, BMT TUMANG, BMT MM
             }
         }
         $bankIdsString = implode(',', $bankCashReferenceIds);
@@ -632,6 +632,20 @@ class NeracaLajurPiutang extends Page implements HasTable
             : "0";
         $mandiriDebitSql = $mandiriIncluded
             ? "(SELECT COALESCE(SUM(debit_amount),0) FROM cash_reports WHERE cash_reference_id=5 AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)"
+            : "0";
+        $bmtTumangIncluded = in_array(11, $bankCashReferenceIds);
+        $bmtTumangKreditSql = $bmtTumangIncluded
+            ? "(SELECT COALESCE(SUM(credit_amount),0) FROM cash_reports WHERE cash_reference_id=11 AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)"
+            : "0";
+        $bmtTumangDebitSql = $bmtTumangIncluded
+            ? "(SELECT COALESCE(SUM(debit_amount),0) FROM cash_reports WHERE cash_reference_id=11 AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)"
+            : "0";
+        $bmtMmIncluded = in_array(12, $bankCashReferenceIds);
+        $bmtMmKreditSql = $bmtMmIncluded
+            ? "(SELECT COALESCE(SUM(credit_amount),0) FROM cash_reports WHERE cash_reference_id=12 AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)"
+            : "0";
+        $bmtMmDebitSql = $bmtMmIncluded
+            ? "(SELECT COALESCE(SUM(debit_amount),0) FROM cash_reports WHERE cash_reference_id=12 AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)"
             : "0";
 
         $query = Coa::query()
@@ -768,6 +782,8 @@ class NeracaLajurPiutang extends Page implements HasTable
                             WHEN c.code = 'AO-102.3' THEN (SELECT COALESCE(SUM(credit_amount),0) FROM cash_reports WHERE cash_reference_id=2 AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)
                             WHEN c.code = 'AO-102.4' THEN (SELECT COALESCE(SUM(credit_amount),0) FROM cash_reports WHERE cash_reference_id=4 AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)
                             WHEN c.code = 'AO-102.5' THEN {$mandiriKreditSql}
+                            WHEN c.code = 'AO-102.6' THEN {$bmtTumangKreditSql}
+                            WHEN c.code = 'AO-102.7' THEN {$bmtMmKreditSql}
                             ELSE (SELECT COALESCE(SUM(debit_amount),0) FROM cash_reports WHERE coa_id=c.id AND cash_reference_id IN ({$bankIdsString}) AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)
                         END as bank_kredit,
                         CASE
@@ -788,6 +804,8 @@ class NeracaLajurPiutang extends Page implements HasTable
                             WHEN c.code = 'AO-102.3' THEN (SELECT COALESCE(SUM(debit_amount),0) FROM cash_reports WHERE cash_reference_id=2 AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)
                             WHEN c.code = 'AO-102.4' THEN (SELECT COALESCE(SUM(debit_amount),0) FROM cash_reports WHERE cash_reference_id=4 AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)
                             WHEN c.code = 'AO-102.5' THEN {$mandiriDebitSql}
+                            WHEN c.code = 'AO-102.6' THEN {$bmtTumangDebitSql}
+                            WHEN c.code = 'AO-102.7' THEN {$bmtMmDebitSql}
                             ELSE (SELECT COALESCE(SUM(credit_amount),0) FROM cash_reports WHERE coa_id=c.id AND cash_reference_id IN ({$bankIdsString}) AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)
                         END as bank_debit
                     FROM coa c
@@ -848,18 +866,20 @@ class NeracaLajurPiutang extends Page implements HasTable
                 'neraca_awal_bulan_depan.coa_id'
             )
             ->where('coa.deleted_at', null)
-            ->where('coa.type', 'kkp');
+            ->whereIn('coa.type', ['kkp', 'pt']);
 
-        // Filter CoA Bank per entitas:
-        // PT: sembunyikan AO-102.2 (BCA 140), AO-102.3 (BCA 425), AO-102.5 (Mandiri)
-        // KKP: per April (isSeparated), sembunyikan AO-102.1, AO-102.2, AO-102.4, AO-102.5 (hanya AO-102.3 BCA 425 yang ditampilkan)
+        // Filter CoA Bank per entitas berdasarkan kepemilikan:
+        // PT: tampilkan AO-102.1 (BCA PT), AO-102.4 (BCA 436), AO-102.6 (BMT TUMANG)
+        //     sembunyikan AO-102.2 (BCA 140), AO-102.3 (BCA 425), AO-102.5 (Mandiri), AO-102.7 (BMT MM)
+        // KKP: per April (isSeparated), tampilkan AO-102.3 (BCA 425), AO-102.7 (BMT MM)
+        //      sembunyikan AO-102.1, AO-102.2, AO-102.4, AO-102.5, AO-102.6
         if ($this->entity === 'pt') {
-            $query->whereNotIn('coa.code', ['AO-102.2', 'AO-102.3', 'AO-102.5']);
+            $query->whereNotIn('coa.code', ['AO-102.2', 'AO-102.3', 'AO-102.5', 'AO-102.7']);
         } elseif ($this->entity === 'kkp') {
             if ($isSeparated) {
-                $query->whereNotIn('coa.code', ['AO-102.1', 'AO-102.2', 'AO-102.4', 'AO-102.5']);
+                $query->whereNotIn('coa.code', ['AO-102.1', 'AO-102.2', 'AO-102.4', 'AO-102.5', 'AO-102.6']);
             } else {
-                $query->whereNotIn('coa.code', ['AO-102.1', 'AO-102.4']);
+                $query->whereNotIn('coa.code', ['AO-102.1', 'AO-102.4', 'AO-102.6']);
             }
         }
 
@@ -1359,16 +1379,16 @@ class NeracaLajurPiutang extends Page implements HasTable
 
         $isSeparated = ($this->year > 2026) || ($this->year == 2026 && $this->month >= 4);
         if ($isSeparated && $this->entity === 'pt') {
-            $detailCashReferenceIds = [1, 4, 9, 10];
+            $detailCashReferenceIds = [1, 4, 9, 10, 11];
         } elseif ($isSeparated && $this->entity === 'kkp') {
-            $detailCashReferenceIds = [2, 6, 7];
+            $detailCashReferenceIds = [2, 6, 7, 12];
         } else {
             if ($this->year == 2026 && $this->month < 4) {
                 $detailCashReferenceIds = [1, 2, 3, 4, 6, 7, 9];
             } elseif ($this->year < 2026) {
                 $detailCashReferenceIds = [1, 2, 3, 4, 5, 6, 7, 9];
             } else {
-                $detailCashReferenceIds = [1, 2, 4, 6, 7, 9, 10];
+                $detailCashReferenceIds = [1, 2, 4, 6, 7, 9, 10, 11, 12];
             }
         }
 
