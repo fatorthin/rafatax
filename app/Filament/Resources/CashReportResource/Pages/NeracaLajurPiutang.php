@@ -116,7 +116,7 @@ class NeracaLajurPiutang extends Page implements HasTable
                     ]));
                 }),
             Action::make('cutOffNeraca')
-                ->label(fn () => match ($this->entity) {
+                ->label(fn() => match ($this->entity) {
                     'pt'    => 'Cut Off Neraca (PT)',
                     'kkp'   => 'Cut Off Neraca (KKP)',
                     default => 'Cut Off Neraca (Konsolidasi)',
@@ -125,9 +125,18 @@ class NeracaLajurPiutang extends Page implements HasTable
                 ->color('danger')
                 ->modalHeading(function () {
                     $mNames = [
-                        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-                        5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-                        9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+                        1 => 'Januari',
+                        2 => 'Februari',
+                        3 => 'Maret',
+                        4 => 'April',
+                        5 => 'Mei',
+                        6 => 'Juni',
+                        7 => 'Juli',
+                        8 => 'Agustus',
+                        9 => 'September',
+                        10 => 'Oktober',
+                        11 => 'November',
+                        12 => 'Desember',
                     ];
                     $mName = $mNames[$this->month] ?? $this->month;
                     $entLabel = match ($this->entity) {
@@ -602,7 +611,7 @@ class NeracaLajurPiutang extends Page implements HasTable
         $targetEnt = strtoupper($this->entity);
 
         if ($isSeparated && $this->entity === 'pt') {
-            $bankCashReferenceIds = [1, 4]; // BCA PT, BCA 436
+            $bankCashReferenceIds = [1, 4, 10]; // BCA PT, BCA 436
         } elseif ($isSeparated && $this->entity === 'kkp') {
             $bankCashReferenceIds = [2]; // BCA 425
         } else {
@@ -613,7 +622,7 @@ class NeracaLajurPiutang extends Page implements HasTable
                 $bankCashReferenceIds = [1, 2, 3, 4, 5];
             } else {
                 // Mulai April 2026 konsolidasi: BCA 140 (3) dan Mandiri (5) sudah non-aktif
-                $bankCashReferenceIds = [1, 2, 4];
+                $bankCashReferenceIds = [1, 2, 4, 11];
             }
         }
         $bankIdsString = implode(',', $bankCashReferenceIds);
@@ -880,9 +889,18 @@ class NeracaLajurPiutang extends Page implements HasTable
     public function getHeading(): string
     {
         $monthName = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
         ];
         $m = $monthName[$this->month] ?? $this->month;
         return "Neraca Lajur Bulanan {$this->getEntityLabel()} - {$m} {$this->year}";
