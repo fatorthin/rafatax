@@ -16,6 +16,7 @@ class EofficeLetter extends Model
 
     protected $fillable = [
         'letter_template_id',
+        'document_title',
         'letter_number',
         'company_type',
         'client_input_type',
@@ -43,6 +44,15 @@ class EofficeLetter extends Model
             if (empty($letter->created_by) && auth()->check()) {
                 $letter->created_by = auth()->id();
             }
+
+            if (blank($letter->document_title) && $letter->letter_template_id) {
+                $templateTitle = $letter->template?->document_title
+                    ?? EofficeLetterTemplate::whereKey($letter->letter_template_id)->value('document_title');
+
+                if (filled($templateTitle)) {
+                    $letter->document_title = $templateTitle;
+                }
+            }
         });
     }
 
@@ -68,6 +78,23 @@ class EofficeLetter extends Model
         return $date->locale('id')->translatedFormat('d F Y');
     }
 
+    public function getResolvedDocumentTitleAttribute(): string
+    {
+        $title = trim((string) ($this->document_title ?? ''));
+        if ($title !== '') {
+            return $title;
+        }
+
+        $templateTitle = trim((string) ($this->template?->document_title ?? ''));
+        if ($templateTitle !== '') {
+            return $templateTitle;
+        }
+
+        return $this->template?->form_type === EofficeLetterTemplate::FORM_RICH_TEXT
+            ? 'SURAT KETERANGAN'
+            : 'TANDA TERIMA';
+    }
+
     /**
      * Resolve placeholders inside rich text templates.
      */
@@ -77,6 +104,7 @@ class EofficeLetter extends Model
         $date = $this->letter_date ? Carbon::parse($this->letter_date) : now();
 
         $replacements = [
+            '{JUDUL_SURAT}' => e($this->resolved_document_title),
             '{NOMOR_SURAT}' => e($this->letter_number ?? ''),
             '{NAMA_KLIEN}' => e($this->client_name ?? ''),
             '{NPWP_KLIEN}' => e($this->client_npwp ?: '-'),

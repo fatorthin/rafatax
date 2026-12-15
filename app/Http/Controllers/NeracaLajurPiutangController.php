@@ -844,16 +844,16 @@ class NeracaLajurPiutangController extends Controller
 
         // 2. Penerimaan Kas/Bank dari Piutang
         if ($isSeparated && $entity === 'pt') {
-            $cashReferenceIds = [1, 4, 9, 10];
+            $cashReferenceIds = [1, 4, 9, 10, 11];
         } elseif ($isSeparated && $entity === 'kkp') {
-            $cashReferenceIds = [2, 6, 7];
+            $cashReferenceIds = [2, 6, 7, 12];
         } else {
             if ($year == 2026 && $month < 4) {
                 $cashReferenceIds = [1, 2, 3, 4, 6, 7, 9];
             } elseif ($year < 2026) {
                 $cashReferenceIds = [1, 2, 3, 4, 5, 6, 7, 9];
             } else {
-                $cashReferenceIds = [1, 2, 4, 6, 7, 9, 10];
+                $cashReferenceIds = [1, 2, 4, 6, 7, 9, 10, 11, 12];
             }
         }
 
@@ -1506,6 +1506,324 @@ class NeracaLajurPiutangController extends Controller
             'type'              => $type,
             'transactions'      => $transactions,
             'summaryByBank'     => $summaryByBank,
+            'totalAmount'       => $transactions->sum('amount'),
+            'totalCount'        => $transactions->count(),
+            'allCoas'           => \App\Models\Coa::orderBy('code')->get(['id', 'code', 'name']),
+            'allCashReferences' => \App\Models\CashReference::orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'status_kepemilikan']),
+        ];
+    }
+
+    /**
+     * Halaman Detail Transaksi BMT (AO-102.6 BMT TUMANG & AO-102.7 BMT MM).
+     */
+    public function detailBmt(Request $request)
+    {
+        $month  = (int) $request->get('month', now()->month);
+        $year   = (int) $request->get('year', now()->year);
+        $coaId  = $request->get('coa_id');
+        $type   = strtolower($request->get('type', 'kredit'));
+        $from   = $request->get('from', 'admin');
+        $entity = strtolower($request->get('entity', 'all'));
+
+        $data = $this->getBmtDetailData($coaId, $month, $year, $type, $entity);
+        $data['from']   = $from;
+        $data['entity'] = $entity;
+
+        return view('neraca-lajur.detail-bmt', $data);
+    }
+
+    /**
+     * Export Excel Detail Transaksi BMT.
+     */
+    public function exportDetailBmt(Request $request)
+    {
+        $month  = (int) $request->get('month', now()->month);
+        $year   = (int) $request->get('year', now()->year);
+        $coaId  = $request->get('coa_id');
+        $type   = strtolower($request->get('type', 'kredit'));
+        $entity = strtolower($request->get('entity', 'all'));
+
+        $data = $this->getBmtDetailData($coaId, $month, $year, $type, $entity);
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Detail Transaksi BMT');
+
+        $sheet->mergeCells('A1:G1');
+        $titleText = 'DETAIL TRANSAKSI BMT - ' . ($data['coa'] ? $data['coa']->code . ' ' . $data['coa']->name : 'SEMUA AKUN');
+        $sheet->setCellValue('A1', $titleText);
+        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
+        $sheet->getStyle('A1')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+
+        $sheet->mergeCells('A2:G2');
+        $periodeText = 'Periode: ' . $data['monthName'] . ' ' . $year . ' | Kolom: ' . strtoupper($type) . ' | Total: Rp ' . number_format($data['totalAmount'], 0, ',', '.');
+        $sheet->setCellValue('A2', $periodeText);
+        $sheet->getStyle('A2')->getFont()->setSize(11);
+        $sheet->getStyle('A2')->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+
+        $row = 4;
+        $sheet->setCellValue("A{$row}", 'REKAPITULASI PER BMT');
+        $sheet->getStyle("A{$row}")->getFont()->setBold(true);
+        $row++;
+
+        $sheet->setCellValue("A{$row}", 'No');
+        $sheet->setCellValue("B{$row}", 'BMT');
+        $sheet->setCellValue("C{$row}", 'Kepemilikan');
+        $sheet->setCellValue("D{$row}", 'Jumlah Transaksi');
+        $sheet->setCellValue("E{$row}", 'Total Nominal (Rp)');
+        $sheet->getStyle("A{$row}:E{$row}")->getFont()->setBold(true);
+        $sheet->getStyle("A{$row}:E{$row}")->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setARGB('E2E8F0');
+        $sheet->getStyle("A{$row}:E{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+        $rekapStartRow = $row;
+        $row++;
+
+        $noBmt = 1;
+        foreach ($data['summaryByBmt'] as $bmtSummary) {
+            $sheet->setCellValue("A{$row}", $noBmt++);
+            $sheet->setCellValue("B{$row}", $bmtSummary['name']);
+            $sheet->setCellValue("C{$row}", $bmtSummary['status_kepemilikan'] ?? '-');
+            $sheet->setCellValue("D{$row}", $bmtSummary['count']);
+            $sheet->setCellValue("E{$row}", $bmtSummary['total_amount']);
+            $sheet->getStyle("E{$row}")->getNumberFormat()->setFormatCode('#,##0');
+            $sheet->getStyle("A{$row}:D{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $row++;
+        }
+
+        $sheet->setCellValue("A{$row}", 'TOTAL');
+        $sheet->mergeCells("A{$row}:C{$row}");
+        $sheet->setCellValue("D{$row}", $data['totalCount']);
+        $sheet->setCellValue("E{$row}", $data['totalAmount']);
+        $sheet->getStyle("A{$row}:E{$row}")->getFont()->setBold(true);
+        $sheet->getStyle("E{$row}")->getNumberFormat()->setFormatCode('#,##0');
+        $sheet->getStyle("D{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("A{$row}:E{$row}")->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setARGB('F1F5F9');
+
+        $rekapBorderStyle = [
+            'borders' => [
+                'allBorders' => [
+                    'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                    'color' => ['argb' => 'CBD5E1'],
+                ],
+            ],
+        ];
+        $sheet->getStyle("A{$rekapStartRow}:E{$row}")->applyFromArray($rekapBorderStyle);
+
+        $row += 3;
+        $sheet->setCellValue("A{$row}", 'RINCIAN TRANSAKSI');
+        $sheet->getStyle("A{$row}")->getFont()->setBold(true);
+        $row++;
+
+        $detailStartRow = $row;
+        $sheet->setCellValue("A{$row}", 'No');
+        $sheet->setCellValue("B{$row}", 'Tanggal');
+        $sheet->setCellValue("C{$row}", 'BMT');
+        $sheet->setCellValue("D{$row}", 'No. Invoice');
+        $sheet->setCellValue("E{$row}", 'Klien / Perusahaan');
+        $sheet->setCellValue("F{$row}", 'Keterangan');
+        $sheet->setCellValue("G{$row}", 'Nominal (Rp)');
+        $sheet->getStyle("A{$row}:G{$row}")->getFont()->setBold(true);
+        $sheet->getStyle("A{$row}:G{$row}")->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setARGB('DBEAFE');
+        $sheet->getStyle("A{$row}:G{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+        $row++;
+
+        $noTrx = 1;
+        foreach ($data['transactions'] as $trx) {
+            $sheet->setCellValue("A{$row}", $noTrx++);
+            $sheet->setCellValue("B{$row}", \Carbon\Carbon::parse($trx['transaction_date'])->format('d/m/Y'));
+            $sheet->setCellValue("C{$row}", $trx['bank_name']);
+            $sheet->setCellValue("D{$row}", $trx['invoice_number'] ?: '-');
+            $sheet->setCellValue("E{$row}", $trx['client_name'] ?: '-');
+            $sheet->setCellValue("F{$row}", $trx['description']);
+            $sheet->setCellValue("G{$row}", $trx['amount']);
+            $sheet->getStyle("G{$row}")->getNumberFormat()->setFormatCode('#,##0');
+            $sheet->getStyle("A{$row}:B{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("C{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $row++;
+        }
+
+        $sheet->setCellValue("A{$row}", 'TOTAL');
+        $sheet->mergeCells("A{$row}:F{$row}");
+        $sheet->setCellValue("G{$row}", $data['totalAmount']);
+        $sheet->getStyle("A{$row}:G{$row}")->getFont()->setBold(true);
+        $sheet->getStyle("G{$row}")->getNumberFormat()->setFormatCode('#,##0');
+        $sheet->getStyle("A{$row}:G{$row}")->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setARGB('EFF6FF');
+
+        $sheet->getStyle("A{$detailStartRow}:G{$row}")->applyFromArray($rekapBorderStyle);
+
+        foreach (range('A', 'G') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $coaCodeSanitized = $data['coa'] ? preg_replace('/[^A-Za-z0-9\-]/', '_', $data['coa']->code) : 'Semua';
+        $filename = "Detail_BMT_{$coaCodeSanitized}_{$month}_{$year}.xlsx";
+
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename);
+    }
+
+    /**
+     * Helper untuk mengambil data detail transaksi BMT dan ringkasannya.
+     */
+    private function getBmtDetailData($coaId, int $month, int $year, string $type, string $entity = 'all'): array
+    {
+        $isSeparated = ($year > 2026) || ($year == 2026 && $month >= 4);
+
+        if ($isSeparated && $entity === 'pt') {
+            $bmtCashReferenceIds = [11]; // BMT TUMANG
+        } elseif ($isSeparated && $entity === 'kkp') {
+            $bmtCashReferenceIds = [12]; // BMT MM
+        } else {
+            $bmtCashReferenceIds = $isSeparated ? [11, 12] : [];
+        }
+
+        $startDate = \Carbon\Carbon::create($year, $month, 1)->startOfMonth()->format('Y-m-d');
+        $endDate   = \Carbon\Carbon::create($year, $month, 1)->endOfMonth()->format('Y-m-d');
+
+        $coa = null;
+        if ($coaId && $coaId !== 'all') {
+            $coa = \App\Models\Coa::find($coaId);
+        }
+
+        $query = \App\Models\CashReport::query()
+            ->with([
+                'cashReference',
+                'coa',
+                'client',
+                'invoice.client',
+                'invoice.mou.client',
+                'invoice.memo',
+            ])
+            ->whereBetween('transaction_date', [$startDate, $endDate])
+            ->whereNull('deleted_at');
+
+        $isBmtDirectAccount = false;
+        $directCashReferenceId = null;
+
+        if (empty($bmtCashReferenceIds)) {
+            $query->whereRaw('1 = 0');
+        } elseif ($coa) {
+            if ($coa->code === 'AO-102.6') {
+                $isBmtDirectAccount = true;
+                $directCashReferenceId = 11;
+                if (!in_array(11, $bmtCashReferenceIds)) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->where('cash_reference_id', 11);
+                    if ($type === 'debit') {
+                        $query->where('debit_amount', '>', 0);
+                    } else {
+                        $query->where('credit_amount', '>', 0);
+                    }
+                }
+            } elseif ($coa->code === 'AO-102.7') {
+                $isBmtDirectAccount = true;
+                $directCashReferenceId = 12;
+                if (!in_array(12, $bmtCashReferenceIds)) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->where('cash_reference_id', 12);
+                    if ($type === 'debit') {
+                        $query->where('debit_amount', '>', 0);
+                    } else {
+                        $query->where('credit_amount', '>', 0);
+                    }
+                }
+            } else {
+                $query->where('coa_id', $coa->id)->whereIn('cash_reference_id', $bmtCashReferenceIds);
+                if ($type === 'debit') {
+                    $query->where('credit_amount', '>', 0);
+                } else {
+                    $query->where('debit_amount', '>', 0);
+                }
+            }
+        } else {
+            $query->whereIn('cash_reference_id', $bmtCashReferenceIds);
+            if ($type === 'debit') {
+                $query->where('credit_amount', '>', 0);
+            } else {
+                $query->where('debit_amount', '>', 0);
+            }
+        }
+
+        $reports = $query->orderBy('transaction_date', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $transactions = $reports->map(function ($r) use ($isBmtDirectAccount, $type) {
+            $clientName = '';
+            if ($r->invoice) {
+                $clientName = $r->invoice->client_name;
+            } elseif ($r->client) {
+                $clientName = $r->client->company_name;
+            }
+
+            if ($isBmtDirectAccount) {
+                $amount = $type === 'debit' ? (float) $r->debit_amount : (float) $r->credit_amount;
+            } else {
+                $amount = $type === 'debit' ? (float) $r->credit_amount : (float) $r->debit_amount;
+            }
+
+            return [
+                'id'                 => $r->id,
+                'transaction_date'   => $r->transaction_date,
+                'cash_reference_id'  => $r->cash_reference_id,
+                'bank_name'          => trim($r->cashReference->name ?? 'BMT'),
+                'status_kepemilikan' => $r->cashReference->status_kepemilikan ?? '-',
+                'coa_id'             => $r->coa_id,
+                'coa_code'           => $r->coa->code ?? '-',
+                'coa_name'           => $r->coa->name ?? '-',
+                'description'        => $r->description,
+                'invoice_id'         => $r->invoice_id,
+                'invoice_number'     => $r->invoice->invoice_number ?? null,
+                'client_name'        => $clientName,
+                'debit_amount'       => (float) $r->debit_amount,
+                'credit_amount'      => (float) $r->credit_amount,
+                'amount'             => $amount,
+            ];
+        });
+
+        $summaryByBmt = [];
+        $allBmts = !empty($bmtCashReferenceIds)
+            ? \App\Models\CashReference::whereIn('id', $bmtCashReferenceIds)->orderBy('sort_order')->get()
+            : collect();
+
+        foreach ($allBmts as $bmtRef) {
+            $bmtTrx = $transactions->where('cash_reference_id', $bmtRef->id);
+            $total = $bmtTrx->sum('amount');
+            $count = $bmtTrx->count();
+
+            if ($isBmtDirectAccount && $directCashReferenceId !== $bmtRef->id) {
+                continue;
+            }
+
+            if ($count > 0 || ($isBmtDirectAccount && $directCashReferenceId === $bmtRef->id)) {
+                $summaryByBmt[$bmtRef->id] = [
+                    'id'                 => $bmtRef->id,
+                    'name'               => trim($bmtRef->name),
+                    'status_kepemilikan' => $bmtRef->status_kepemilikan,
+                    'total_amount'       => $total,
+                    'count'              => $count,
+                ];
+            }
+        }
+
+        $monthNames = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+        ];
+
+        return [
+            'coa'               => $coa,
+            'coaId'             => $coaId,
+            'month'             => $month,
+            'year'              => $year,
+            'monthName'         => $monthNames[$month] ?? "Bulan {$month}",
+            'type'              => $type,
+            'transactions'      => $transactions,
+            'summaryByBmt'      => $summaryByBmt,
             'totalAmount'       => $transactions->sum('amount'),
             'totalCount'        => $transactions->count(),
             'allCoas'           => \App\Models\Coa::orderBy('code')->get(['id', 'code', 'name']),

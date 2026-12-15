@@ -55,6 +55,30 @@ class CashReference extends Model implements Sortable
     }
 
     /**
+     * Rekening BMT aktif milik PT.
+     */
+    public static function getPtBmtIds(): array
+    {
+        return [11]; // BMT TUMANG
+    }
+
+    /**
+     * Rekening BMT aktif milik KKP.
+     */
+    public static function getKkpBmtIds(): array
+    {
+        return [12]; // BMT MM
+    }
+
+    /**
+     * Seluruh Rekening BMT aktif.
+     */
+    public static function getAllBmtIds(): array
+    {
+        return [11, 12];
+    }
+
+    /**
      * ID Kas Kecil PT.
      */
     public static function getPtCashLittleId(): int

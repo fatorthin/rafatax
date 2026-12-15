@@ -174,6 +174,8 @@
                 $totalKasKecilKredit = 0;
                 $totalBankDebit = 0;
                 $totalBankKredit = 0;
+                $totalBmtDebit = 0;
+                $totalBmtKredit = 0;
                 $totalJurnalPendapatanDebit = 0;
                 $totalJurnalPendapatanKredit = 0;
                 $totalJurnalUmumDebit = 0;
@@ -201,6 +203,8 @@
                     $totalKasKecilKredit += $row->kas_kecil_kredit;
                     $totalBankDebit += $row->bank_debit;
                     $totalBankKredit += $row->bank_kredit;
+                    $totalBmtDebit += $row->bmt_debit;
+                    $totalBmtKredit += $row->bmt_kredit;
                     $totalJurnalPendapatanDebit += $row->jurnal_pendapatan_debit;
                     $totalJurnalPendapatanKredit += $row->jurnal_pendapatan_kredit;
                     $totalJurnalUmumDebit += $row->jurnal_umum_debit;
@@ -215,6 +219,7 @@
                         $row->kas_besar_debit +
                         $row->kas_kecil_debit +
                         $row->bank_debit +
+                        $row->bmt_debit +
                         $row->jurnal_pendapatan_debit +
                         $row->jurnal_umum_debit;
                     $totalKredit =
@@ -222,6 +227,7 @@
                         $row->kas_besar_kredit +
                         $row->kas_kecil_kredit +
                         $row->bank_kredit +
+                        $row->bmt_kredit +
                         $row->jurnal_pendapatan_kredit +
                         $row->jurnal_umum_kredit;
 
@@ -426,6 +432,7 @@
                             <th colspan="2" class="text-center">Kas Besar</th>
                             <th colspan="2" class="text-center">Kas Kecil</th>
                             <th colspan="2" class="text-center">Bank</th>
+                            <th colspan="2" class="text-center">BMT</th>
                             <th colspan="2" class="text-center th-piutang-col">Jurnal
                                 Pendapatan<br><small>(MoU/Memo/Invoice)</small></th>
                             <th colspan="2" class="text-center">Jurnal Umum</th>
@@ -437,6 +444,8 @@
                             <th colspan="2" class="text-center">Neraca Awal Bulan Depan</th>
                         </tr>
                         <tr>
+                            <th class="text-center">Debit</th>
+                            <th class="text-center">Kredit</th>
                             <th class="text-center">Debit</th>
                             <th class="text-center">Kredit</th>
                             <th class="text-center">Debit</th>
@@ -540,6 +549,30 @@
                                 @endif
                             </td>
                             <td class="number-cell text-right">
+                                @if ($totalBmtDebit != 0)
+                                    <a href="{{ route('neraca-lajur-piutang.detail-bmt', ['coa_id' => 'all', 'month' => $this->month, 'year' => $this->year, 'type' => 'debit', 'from' => request()->is('app/*') ? 'app' : 'admin', 'entity' => $this->entity]) }}"
+                                       target="_blank"
+                                       class="text-blue-700 hover:text-blue-900 dark:text-blue-300 dark:hover:text-blue-200 hover:underline font-bold transition-colors"
+                                       title="Klik untuk melihat seluruh transaksi BMT (Debit)">
+                                        {{ number_format($totalBmtDebit, 0, ',', '.') }}
+                                    </a>
+                                @else
+                                    {{ number_format($totalBmtDebit, 0, ',', '.') }}
+                                @endif
+                            </td>
+                            <td class="number-cell text-right">
+                                @if ($totalBmtKredit != 0)
+                                    <a href="{{ route('neraca-lajur-piutang.detail-bmt', ['coa_id' => 'all', 'month' => $this->month, 'year' => $this->year, 'type' => 'kredit', 'from' => request()->is('app/*') ? 'app' : 'admin', 'entity' => $this->entity]) }}"
+                                       target="_blank"
+                                       class="text-blue-700 hover:text-blue-900 dark:text-blue-300 dark:hover:text-blue-200 hover:underline font-bold transition-colors"
+                                       title="Klik untuk melihat seluruh transaksi BMT (Kredit)">
+                                        {{ number_format($totalBmtKredit, 0, ',', '.') }}
+                                    </a>
+                                @else
+                                    {{ number_format($totalBmtKredit, 0, ',', '.') }}
+                                @endif
+                            </td>
+                            <td class="number-cell text-right">
                                 @if ($totalJurnalPendapatanDebit != 0)
                                     <a href="{{ route('neraca-lajur-piutang.detail-jurnal-pendapatan', ['coa_id' => 'all', 'month' => $this->month, 'year' => $this->year, 'type' => 'debit', 'from' => request()->is('app/*') ? 'app' : 'admin', 'entity' => $this->entity]) }}"
                                        target="_blank"
@@ -598,6 +631,7 @@
                                     $row->kas_besar_debit +
                                     $row->kas_kecil_debit +
                                     $row->bank_debit +
+                                    $row->bmt_debit +
                                     $row->jurnal_pendapatan_debit +
                                     $row->jurnal_umum_debit;
                                 $totalKredit =
@@ -605,6 +639,7 @@
                                     $row->kas_besar_kredit +
                                     $row->kas_kecil_kredit +
                                     $row->bank_kredit +
+                                    $row->bmt_kredit +
                                     $row->jurnal_pendapatan_kredit +
                                     $row->jurnal_umum_kredit;
 
@@ -711,6 +746,30 @@
                                         {{ number_format($row->bank_kredit, 0, ',', '.') }}
                                     @endif
                                 </td>
+                                <td class="number-cell text-right">
+                                    @if ($row->bmt_debit != 0)
+                                        <a href="{{ route('neraca-lajur-piutang.detail-bmt', ['coa_id' => $row->id, 'month' => $this->month, 'year' => $this->year, 'type' => 'debit', 'from' => request()->is('app/*') ? 'app' : 'admin', 'entity' => $this->entity]) }}"
+                                           target="_blank"
+                                           class="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 hover:underline font-semibold transition-colors"
+                                           title="Klik untuk melihat detail transaksi BMT (Debit)">
+                                            {{ number_format($row->bmt_debit, 0, ',', '.') }}
+                                        </a>
+                                    @else
+                                        {{ number_format($row->bmt_debit, 0, ',', '.') }}
+                                    @endif
+                                </td>
+                                <td class="number-cell text-right">
+                                    @if ($row->bmt_kredit != 0)
+                                        <a href="{{ route('neraca-lajur-piutang.detail-bmt', ['coa_id' => $row->id, 'month' => $this->month, 'year' => $this->year, 'type' => 'kredit', 'from' => request()->is('app/*') ? 'app' : 'admin', 'entity' => $this->entity]) }}"
+                                           target="_blank"
+                                           class="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 hover:underline font-semibold transition-colors"
+                                           title="Klik untuk melihat detail transaksi BMT (Kredit)">
+                                            {{ number_format($row->bmt_kredit, 0, ',', '.') }}
+                                        </a>
+                                    @else
+                                        {{ number_format($row->bmt_kredit, 0, ',', '.') }}
+                                    @endif
+                                </td>
                                 <td class="number-cell text-right jp-col">
                                     @if ($row->jurnal_pendapatan_debit != 0)
                                         <a href="{{ route('neraca-lajur-piutang.detail-jurnal-pendapatan', ['coa_id' => $row->id, 'month' => $this->month, 'year' => $this->year, 'type' => 'debit', 'from' => request()->is('app/*') ? 'app' : 'admin', 'entity' => $this->entity]) }}"
@@ -765,7 +824,7 @@
                             </tr>
                             @if (in_array($row->code, ['AO-108.3', 'AO-113', 'AO-127', 'AO-211', 'AO-305', 'AO-411', 'AO-526', 'AO-604']))
                                 <tr class="separator-row-piutang">
-                                    <td colspan="25"></td>
+                                    <td colspan="27"></td>
                                 </tr>
                             @endif
                         @endforeach

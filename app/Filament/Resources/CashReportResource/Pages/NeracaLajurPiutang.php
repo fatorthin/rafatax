@@ -116,7 +116,7 @@ class NeracaLajurPiutang extends Page implements HasTable
                     ]));
                 }),
             Action::make('cutOffNeraca')
-                ->label(fn () => match ($this->entity) {
+                ->label(fn() => match ($this->entity) {
                     'pt'    => 'Cut Off Neraca (PT)',
                     'kkp'   => 'Cut Off Neraca (KKP)',
                     default => 'Cut Off Neraca (Konsolidasi)',
@@ -125,9 +125,18 @@ class NeracaLajurPiutang extends Page implements HasTable
                 ->color('danger')
                 ->modalHeading(function () {
                     $mNames = [
-                        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-                        5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-                        9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+                        1 => 'Januari',
+                        2 => 'Februari',
+                        3 => 'Maret',
+                        4 => 'April',
+                        5 => 'Mei',
+                        6 => 'Juni',
+                        7 => 'Juli',
+                        8 => 'Agustus',
+                        9 => 'September',
+                        10 => 'Oktober',
+                        11 => 'November',
+                        12 => 'Desember',
                     ];
                     $mName = $mNames[$this->month] ?? $this->month;
                     $entLabel = match ($this->entity) {
@@ -451,11 +460,11 @@ class NeracaLajurPiutang extends Page implements HasTable
 
         foreach ($data as $row) {
             $totalDebit  = $row->neraca_awal_debit + $row->kas_besar_debit +
-                $row->kas_kecil_debit + $row->bank_debit +
+                $row->kas_kecil_debit + $row->bank_debit + $row->bmt_debit +
                 $row->jurnal_pendapatan_debit + $row->jurnal_umum_debit;
 
             $totalKredit = $row->neraca_awal_kredit + $row->kas_besar_kredit +
-                $row->kas_kecil_kredit + $row->bank_kredit +
+                $row->kas_kecil_kredit + $row->bank_kredit + $row->bmt_kredit +
                 $row->jurnal_pendapatan_kredit + $row->jurnal_umum_kredit;
 
             $selisihSebelumAJE = $totalDebit - $totalKredit;
@@ -613,7 +622,7 @@ class NeracaLajurPiutang extends Page implements HasTable
                 $bankCashReferenceIds = [1, 2, 3, 4, 5];
             } else {
                 // Mulai April 2026 konsolidasi: BCA 140 (3) dan Mandiri (5) sudah non-aktif
-                $bankCashReferenceIds = [1, 2, 4];
+                $bankCashReferenceIds = [1, 2, 4]; // BCA PT, BCA 425, BCA 436
             }
         }
         $bankIdsString = implode(',', $bankCashReferenceIds);
@@ -623,6 +632,29 @@ class NeracaLajurPiutang extends Page implements HasTable
             : "0";
         $mandiriDebitSql = $mandiriIncluded
             ? "(SELECT COALESCE(SUM(debit_amount),0) FROM cash_reports WHERE cash_reference_id=5 AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)"
+            : "0";
+
+        if ($isSeparated && $this->entity === 'pt') {
+            $bmtCashReferenceIds = [11]; // BMT TUMANG
+        } elseif ($isSeparated && $this->entity === 'kkp') {
+            $bmtCashReferenceIds = [12]; // BMT MM
+        } else {
+            $bmtCashReferenceIds = $isSeparated ? [11, 12] : [];
+        }
+        $bmtIdsString = !empty($bmtCashReferenceIds) ? implode(',', $bmtCashReferenceIds) : '0';
+        $bmtTumangIncluded = in_array(11, $bmtCashReferenceIds);
+        $bmtTumangKreditSql = $bmtTumangIncluded
+            ? "(SELECT COALESCE(SUM(credit_amount),0) FROM cash_reports WHERE cash_reference_id=11 AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)"
+            : "0";
+        $bmtTumangDebitSql = $bmtTumangIncluded
+            ? "(SELECT COALESCE(SUM(debit_amount),0) FROM cash_reports WHERE cash_reference_id=11 AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)"
+            : "0";
+        $bmtMmIncluded = in_array(12, $bmtCashReferenceIds);
+        $bmtMmKreditSql = $bmtMmIncluded
+            ? "(SELECT COALESCE(SUM(credit_amount),0) FROM cash_reports WHERE cash_reference_id=12 AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)"
+            : "0";
+        $bmtMmDebitSql = $bmtMmIncluded
+            ? "(SELECT COALESCE(SUM(debit_amount),0) FROM cash_reports WHERE cash_reference_id=12 AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)"
             : "0";
 
         $query = Coa::query()
@@ -642,6 +674,8 @@ class NeracaLajurPiutang extends Page implements HasTable
                 DB::raw('COALESCE(kas_kecil_data.kas_kecil_kredit, 0) as kas_kecil_kredit'),
                 DB::raw('COALESCE(bank_data.bank_debit, 0) as bank_debit'),
                 DB::raw('COALESCE(bank_data.bank_kredit, 0) as bank_kredit'),
+                DB::raw('COALESCE(bmt_data.bmt_debit, 0) as bmt_debit'),
+                DB::raw('COALESCE(bmt_data.bmt_kredit, 0) as bmt_kredit'),
                 // Jurnal Pendapatan: dari MoU/Memo/Invoice (bukan journal_book_reports)
                 DB::raw("({$debitCases}) as jurnal_pendapatan_debit"),
                 DB::raw("({$kreditCases}) as jurnal_pendapatan_kredit"),
@@ -790,6 +824,26 @@ class NeracaLajurPiutang extends Page implements HasTable
             ->leftJoin(
                 DB::raw("(
                     SELECT
+                        c.id as coa_id,
+                        CASE
+                            WHEN c.code = 'AO-102.6' THEN {$bmtTumangKreditSql}
+                            WHEN c.code = 'AO-102.7' THEN {$bmtMmKreditSql}
+                            ELSE (SELECT COALESCE(SUM(debit_amount),0) FROM cash_reports WHERE coa_id=c.id AND cash_reference_id IN ({$bmtIdsString}) AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)
+                        END as bmt_kredit,
+                        CASE
+                            WHEN c.code = 'AO-102.6' THEN {$bmtTumangDebitSql}
+                            WHEN c.code = 'AO-102.7' THEN {$bmtMmDebitSql}
+                            ELSE (SELECT COALESCE(SUM(credit_amount),0) FROM cash_reports WHERE coa_id=c.id AND cash_reference_id IN ({$bmtIdsString}) AND transaction_date BETWEEN '{$startOfCurrentMonth}' AND '{$endOfCurrentMonth}' AND deleted_at IS NULL)
+                        END as bmt_debit
+                    FROM coa c
+                ) as bmt_data"),
+                'coa.id',
+                '=',
+                'bmt_data.coa_id'
+            )
+            ->leftJoin(
+                DB::raw("(
+                    SELECT
                         coa_id,
                         SUM(debit_amount) as jurnal_umum_debit,
                         SUM(credit_amount) as jurnal_umum_kredit
@@ -839,18 +893,20 @@ class NeracaLajurPiutang extends Page implements HasTable
                 'neraca_awal_bulan_depan.coa_id'
             )
             ->where('coa.deleted_at', null)
-            ->where('coa.type', 'kkp');
+            ->whereIn('coa.type', ['kkp', 'pt']);
 
-        // Filter CoA Bank per entitas:
-        // PT: sembunyikan AO-102.2 (BCA 140), AO-102.3 (BCA 425), AO-102.5 (Mandiri)
-        // KKP: per April (isSeparated), sembunyikan AO-102.1, AO-102.2, AO-102.4, AO-102.5 (hanya AO-102.3 BCA 425 yang ditampilkan)
+        // Filter CoA Bank per entitas berdasarkan kepemilikan:
+        // PT: tampilkan AO-102.1 (BCA PT), AO-102.4 (BCA 436), AO-102.6 (BMT TUMANG)
+        //     sembunyikan AO-102.2 (BCA 140), AO-102.3 (BCA 425), AO-102.5 (Mandiri), AO-102.7 (BMT MM)
+        // KKP: per April (isSeparated), tampilkan AO-102.3 (BCA 425), AO-102.7 (BMT MM)
+        //      sembunyikan AO-102.1, AO-102.2, AO-102.4, AO-102.5, AO-102.6
         if ($this->entity === 'pt') {
-            $query->whereNotIn('coa.code', ['AO-102.2', 'AO-102.3', 'AO-102.5']);
+            $query->whereNotIn('coa.code', ['AO-102.2', 'AO-102.3', 'AO-102.5', 'AO-102.7']);
         } elseif ($this->entity === 'kkp') {
             if ($isSeparated) {
-                $query->whereNotIn('coa.code', ['AO-102.1', 'AO-102.2', 'AO-102.4', 'AO-102.5']);
+                $query->whereNotIn('coa.code', ['AO-102.1', 'AO-102.2', 'AO-102.4', 'AO-102.5', 'AO-102.6']);
             } else {
-                $query->whereNotIn('coa.code', ['AO-102.1', 'AO-102.4']);
+                $query->whereNotIn('coa.code', ['AO-102.1', 'AO-102.4', 'AO-102.6']);
             }
         }
 
@@ -880,9 +936,18 @@ class NeracaLajurPiutang extends Page implements HasTable
     public function getHeading(): string
     {
         $monthName = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
         ];
         $m = $monthName[$this->month] ?? $this->month;
         return "Neraca Lajur Bulanan {$this->getEntityLabel()} - {$m} {$this->year}";
@@ -1341,16 +1406,16 @@ class NeracaLajurPiutang extends Page implements HasTable
 
         $isSeparated = ($this->year > 2026) || ($this->year == 2026 && $this->month >= 4);
         if ($isSeparated && $this->entity === 'pt') {
-            $detailCashReferenceIds = [1, 4, 9, 10];
+            $detailCashReferenceIds = [1, 4, 9, 10, 11];
         } elseif ($isSeparated && $this->entity === 'kkp') {
-            $detailCashReferenceIds = [2, 6, 7];
+            $detailCashReferenceIds = [2, 6, 7, 12];
         } else {
             if ($this->year == 2026 && $this->month < 4) {
                 $detailCashReferenceIds = [1, 2, 3, 4, 6, 7, 9];
             } elseif ($this->year < 2026) {
                 $detailCashReferenceIds = [1, 2, 3, 4, 5, 6, 7, 9];
             } else {
-                $detailCashReferenceIds = [1, 2, 4, 6, 7, 9, 10];
+                $detailCashReferenceIds = [1, 2, 4, 6, 7, 9, 10, 11, 12];
             }
         }
 
@@ -1686,7 +1751,7 @@ class NeracaLajurPiutang extends Page implements HasTable
         $sheet       = $spreadsheet->getActiveSheet();
 
         $sheet->setCellValue('A1', $this->getTitle());
-        $sheet->mergeCells('A1:W1');
+        $sheet->mergeCells('A1:Y1');
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
         $sheet->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
@@ -1696,19 +1761,20 @@ class NeracaLajurPiutang extends Page implements HasTable
             'D3' => 'Kas Besar',
             'F3' => 'Kas Kecil',
             'H3' => 'Bank',
-            'J3' => 'Jurnal Pendapatan (Piutang)',
-            'L3' => 'Jurnal Umum',
-            'N3' => 'Neraca Sebelum AJE',
-            'P3' => 'AJE',
-            'R3' => 'Neraca Setelah AJE',
-            'T3' => 'Neraca',
-            'V3' => 'Laba Rugi'
+            'J3' => 'BMT',
+            'L3' => 'Jurnal Pendapatan (Piutang)',
+            'N3' => 'Jurnal Umum',
+            'P3' => 'Neraca Sebelum AJE',
+            'R3' => 'AJE',
+            'T3' => 'Neraca Setelah AJE',
+            'V3' => 'Neraca',
+            'X3' => 'Laba Rugi'
         ];
         foreach ($headers as $cell => $label) {
             $sheet->setCellValue($cell, $label);
         }
 
-        $cols = ['B', 'D', 'F', 'H', 'J', 'L', 'N', 'P', 'R', 'T', 'V'];
+        $cols = ['B', 'D', 'F', 'H', 'J', 'L', 'N', 'P', 'R', 'T', 'V', 'X'];
         foreach ($cols as $col) {
             $sheet->setCellValue($col . '4', 'Debit');
             $sheet->setCellValue(chr(ord($col) + 1) . '4', 'Kredit');
@@ -1725,7 +1791,7 @@ class NeracaLajurPiutang extends Page implements HasTable
             'borders'   => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
             'fill'      => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'C3C1C1']],
         ];
-        $sheet->getStyle('A3:W4')->applyFromArray($headerStyle);
+        $sheet->getStyle('A3:Y4')->applyFromArray($headerStyle);
 
         $data = $this->getTableData();
         $row  = 5;
@@ -1733,9 +1799,9 @@ class NeracaLajurPiutang extends Page implements HasTable
         foreach ($data as $item) {
 
             $totalDebit  = $item->neraca_awal_debit + $item->kas_besar_debit + $item->kas_kecil_debit +
-                $item->bank_debit + $item->jurnal_pendapatan_debit + $item->jurnal_umum_debit;
+                $item->bank_debit + $item->bmt_debit + $item->jurnal_pendapatan_debit + $item->jurnal_umum_debit;
             $totalKredit = $item->neraca_awal_kredit + $item->kas_besar_kredit + $item->kas_kecil_kredit +
-                $item->bank_kredit + $item->jurnal_pendapatan_kredit + $item->jurnal_umum_kredit;
+                $item->bank_kredit + $item->bmt_kredit + $item->jurnal_pendapatan_kredit + $item->jurnal_umum_kredit;
 
             $selisihSebelumAJE    = $totalDebit - $totalKredit;
             $neracaSebelumAJEDebit  = max(0, $selisihSebelumAJE);
@@ -1762,36 +1828,38 @@ class NeracaLajurPiutang extends Page implements HasTable
             $sheet->setCellValue('G' . $row, $item->kas_kecil_kredit);
             $sheet->setCellValue('H' . $row, $item->bank_debit);
             $sheet->setCellValue('I' . $row, $item->bank_kredit);
-            $sheet->setCellValue('J' . $row, $item->jurnal_pendapatan_debit);
-            $sheet->setCellValue('K' . $row, $item->jurnal_pendapatan_kredit);
-            $sheet->setCellValue('L' . $row, $item->jurnal_umum_debit);
-            $sheet->setCellValue('M' . $row, $item->jurnal_umum_kredit);
-            $sheet->setCellValue('N' . $row, $neracaSebelumAJEDebit);
-            $sheet->setCellValue('O' . $row, $neracaSebelumAJEKredit);
-            $sheet->setCellValue('P' . $row, $item->aje_debit);
-            $sheet->setCellValue('Q' . $row, $item->aje_kredit);
-            $sheet->setCellValue('R' . $row, $neracaSetelahAJEDebit);
-            $sheet->setCellValue('S' . $row, $neracaSetelahAJEKredit);
-            $sheet->setCellValue('T' . $row, $neracaDebit);
-            $sheet->setCellValue('U' . $row, $neracaKredit);
-            $sheet->setCellValue('V' . $row, $labaRugiDebit);
-            $sheet->setCellValue('W' . $row, $labaRugiKredit);
+            $sheet->setCellValue('J' . $row, $item->bmt_debit);
+            $sheet->setCellValue('K' . $row, $item->bmt_kredit);
+            $sheet->setCellValue('L' . $row, $item->jurnal_pendapatan_debit);
+            $sheet->setCellValue('M' . $row, $item->jurnal_pendapatan_kredit);
+            $sheet->setCellValue('N' . $row, $item->jurnal_umum_debit);
+            $sheet->setCellValue('O' . $row, $item->jurnal_umum_kredit);
+            $sheet->setCellValue('P' . $row, $neracaSebelumAJEDebit);
+            $sheet->setCellValue('Q' . $row, $neracaSebelumAJEKredit);
+            $sheet->setCellValue('R' . $row, $item->aje_debit);
+            $sheet->setCellValue('S' . $row, $item->aje_kredit);
+            $sheet->setCellValue('T' . $row, $neracaSetelahAJEDebit);
+            $sheet->setCellValue('U' . $row, $neracaSetelahAJEKredit);
+            $sheet->setCellValue('V' . $row, $neracaDebit);
+            $sheet->setCellValue('W' . $row, $neracaKredit);
+            $sheet->setCellValue('X' . $row, $labaRugiDebit);
+            $sheet->setCellValue('Y' . $row, $labaRugiKredit);
             $row++;
         }
 
         $totalRow = $row;
         $sheet->setCellValue('A' . $totalRow, 'Total');
-        $sheet->getStyle('A' . $totalRow . ':W' . $totalRow)->applyFromArray($headerStyle);
-        $columns = range('B', 'W');
+        $sheet->getStyle('A' . $totalRow . ':Y' . $totalRow)->applyFromArray($headerStyle);
+        $columns = range('B', 'Y');
         foreach ($columns as $col) {
             $sheet->setCellValue($col . $totalRow, '=SUM(' . $col . '5:' . $col . ($totalRow - 1) . ')');
         }
-        $sheet->getStyle('A5:W' . ($totalRow - 1))->applyFromArray([
+        $sheet->getStyle('A5:Y' . ($totalRow - 1))->applyFromArray([
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
         ]);
-        $sheet->getStyle('B5:W' . $totalRow)->getNumberFormat()->setFormatCode('#,##0');
+        $sheet->getStyle('B5:Y' . $totalRow)->getNumberFormat()->setFormatCode('#,##0');
 
-        foreach (range('A', 'W') as $col) {
+        foreach (range('A', 'Y') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 

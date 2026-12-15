@@ -20,6 +20,7 @@ class EofficeLetterTemplate extends Model
         'code',
         'name',
         'document_title',
+        'document_title_options',
         'form_type',
         'company_type',
         'number_pattern_pt',
@@ -33,6 +34,7 @@ class EofficeLetterTemplate extends Model
     ];
 
     protected $casts = [
+        'document_title_options' => 'array',
         'default_signatures' => 'array',
         'is_active' => 'boolean',
         'sort_order' => 'integer',
@@ -71,5 +73,34 @@ class EofficeLetterTemplate extends Model
         }
 
         return 'pt';
+    }
+
+    /**
+     * Return normalized print title options configured on this template.
+     *
+     * @return array<string, string>
+     */
+    public function getTitleOptions(): array
+    {
+        $rawOptions = is_array($this->document_title_options) ? $this->document_title_options : [];
+
+        $titles = collect($rawOptions)
+            ->map(fn ($item) => trim((string) $item))
+            ->filter()
+            ->values();
+
+        $defaultTitle = trim((string) ($this->document_title ?? ''));
+        if ($defaultTitle !== '' && ! $titles->contains(fn (string $item) => strcasecmp($item, $defaultTitle) === 0)) {
+            $titles->prepend($defaultTitle);
+        }
+
+        if ($titles->isEmpty()) {
+            return [];
+        }
+
+        return $titles
+            ->unique(fn (string $item) => mb_strtoupper($item))
+            ->mapWithKeys(fn (string $item) => [$item => $item])
+            ->all();
     }
 }

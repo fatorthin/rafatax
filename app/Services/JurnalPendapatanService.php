@@ -192,9 +192,9 @@ class JurnalPendapatanService
         $ent = strtolower($entity);
 
         if ($ent === 'pt') {
-            $cashReferenceIds = [1, 4, 9, 10]; // BCA PT, BCA 436, Kas Kecil PT, Kas Besar PT
+            $cashReferenceIds = [1, 4, 9, 10, 11]; // BCA PT, BCA 436, Kas Kecil PT, Kas Besar PT, BMT TUMANG
         } elseif ($ent === 'kkp') {
-            $cashReferenceIds = [2, 6, 7]; // BCA 425, Kas Besar, Kas Kecil KKP
+            $cashReferenceIds = [2, 6, 7, 12]; // BCA 425, Kas Besar KKP, Kas Kecil KKP, BMT MM
         } else {
             // all / konsolidasi
             if ($startDate->year == 2026 && $startDate->month < 4) {
@@ -203,7 +203,7 @@ class JurnalPendapatanService
             } elseif ($startDate->year < 2026) {
                 $cashReferenceIds = [1, 2, 3, 4, 5, 6, 7, 9];
             } else {
-                $cashReferenceIds = [1, 2, 4, 6, 7, 9, 10];
+                $cashReferenceIds = [1, 2, 4, 6, 7, 9, 10, 11, 12];
             }
         }
 

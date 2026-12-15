@@ -1,8 +1,8 @@
 {
     "bookman old style": {
-        "normal": "E:\\laragon\\www\\rafatax\\storage\\fonts\/bookman_old_style_normal_79fac45989a8c2a0461cc9c3484e387b",
-        "bold": "E:\\laragon\\www\\rafatax\\storage\\fonts\/bookman_old_style_bold_e51d62afe3d5e31345e1e2d7ae1b940a",
-        "italic": "E:\\laragon\\www\\rafatax\\storage\\fonts\/bookman_old_style_italic_4028abd66f52169e90c7e32495f511fe",
-        "bold_italic": "bookman_old_style_bold_italic_b173cfec216de11fe90983877ad22843"
+        "normal": "D:\\laragon\\www\\rafatax-v1\\storage\\fonts\/bookman_old_style_normal_31a9e160ba9bcf557c8d67446871bcc6",
+        "bold": "D:\\laragon\\www\\rafatax-v1\\storage\\fonts\/bookman_old_style_bold_9f1218eb96cc1dbab9dbeec2074eded9",
+        "italic": "D:\\laragon\\www\\rafatax-v1\\storage\\fonts\/bookman_old_style_italic_8aab7e65ddc79fdbe70c2a8fbc21c1a3",
+        "bold_italic": "bookman_old_style_bold_italic_f951c610dd8af976115e5a5b010c1016"
     }
 }
