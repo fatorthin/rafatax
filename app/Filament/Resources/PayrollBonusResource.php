@@ -72,6 +72,7 @@ class PayrollBonusResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->defaultSort(fn (Builder $query): Builder => $query->orderBy('payroll_date', 'desc')->orderBy('id', 'desc'))
             ->columns([
                 Tables\Columns\TextColumn::make('description')->sortable()->searchable(),
                 Tables\Columns\TextColumn::make('payroll_date')->date('d-m-Y')->sortable(),
