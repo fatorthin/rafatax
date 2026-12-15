@@ -367,6 +367,7 @@ class ChecklistBuktiPotong extends Page implements HasTable
         $year = $this->tableFilters['year']['value'] ?? request('tableFilters.year.value', (string) date('Y'));
 
         $baseQuery = static::getBaseQuery()
+            ->where('is_include_pph23', true)
             ->with('costListInvoices');
 
         if (! empty($year) && $year !== 'all') {
