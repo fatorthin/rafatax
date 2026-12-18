@@ -95,7 +95,7 @@ class ClientResource extends Resource
                     ->numeric()
                     ->required(),
                 Forms\Components\Select::make('grade')
-                    ->options(fn (?Client $record) => Client::getGradeOptions($record?->grade)),
+                    ->options(fn(?Client $record) => Client::getGradeOptions($record?->grade)),
                 Forms\Components\Select::make('jenis_wp')
                     ->label('Jenis WP')
                     ->options([
@@ -231,7 +231,7 @@ class ClientResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('jenis_wp')
                     ->label('Jenis WP')
-                    ->formatStateUsing(fn ($state) => $state === 'perseorangan' ? 'Perseorangan' : 'Badan')
+                    ->formatStateUsing(fn($state) => $state === 'perseorangan' ? 'Perseorangan' : 'Badan')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('grade')
                     ->searchable()
@@ -239,14 +239,14 @@ class ClientResource extends Resource
                 Tables\Columns\TextColumn::make('type')
                     ->searchable()
                     ->alignCenter()
-                    ->formatStateUsing(fn ($state) => $state === 'pt' ? 'PT' : 'KKP'),
+                    ->formatStateUsing(fn($state) => $state === 'pt' ? 'PT' : 'KKP'),
                 Tables\Columns\TextColumn::make('mou_service_types')
                     ->label('Jenis Layanan')
-                    ->getStateUsing(fn (Client $record) => $record->mou_service_types
+                    ->getStateUsing(fn(Client $record) => $record->mou_service_types
                         ? implode(' · ', $record->mou_service_types)
                         : '-')
                     ->badge()
-                    ->color(fn (Client $record) => match (true) {
+                    ->color(fn(Client $record) => match (true) {
                         in_array('Kasus', $record->mou_service_types, true) => 'warning',
                         in_array('Tahunan', $record->mou_service_types, true) => 'success',
                         in_array('Bulanan', $record->mou_service_types, true) => 'info',
@@ -280,7 +280,7 @@ class ClientResource extends Resource
                 Tables\Columns\TextColumn::make('status')
                     ->searchable()
                     ->badge()
-                    ->color(fn ($state) => $state === 'active' ? 'success' : 'danger'),
+                    ->color(fn($state) => $state === 'active' ? 'success' : 'danger'),
                 Tables\Columns\TextColumn::make('staff.name')
                     ->label('Staff')
                     ->searchable()
@@ -299,7 +299,7 @@ class ClientResource extends Resource
                         'pending' => 'Pending',
                     ]),
                 Tables\Filters\SelectFilter::make('grade')
-                    ->options(fn () => Client::getFilterGradeOptions()),
+                    ->options(fn() => Client::getFilterGradeOptions()),
                 Tables\Filters\SelectFilter::make('type')
                     ->options([
                         'pt' => 'PT',
@@ -321,7 +321,7 @@ class ClientResource extends Resource
                     ->query(function (Builder $query, array $data): Builder {
                         $year = (int) now()->format('Y');
 
-                        $approvedCurrentMous = fn (Builder $mouQuery) => $mouQuery
+                        $approvedCurrentMous = fn(Builder $mouQuery) => $mouQuery
                             ->where('status', 'approved')
                             ->where(function (Builder $yearQuery) use ($year) {
                                 $yearQuery
@@ -337,21 +337,21 @@ class ClientResource extends Resource
                             'bulanan' => $query->whereHas('mous', function (Builder $mouQuery) use ($approvedCurrentMous) {
                                 $approvedCurrentMous($mouQuery)->whereHas(
                                     'categoryMou',
-                                    fn (Builder $categoryQuery) => $categoryQuery->where('name', 'like', '%Bulanan%')
+                                    fn(Builder $categoryQuery) => $categoryQuery->where('name', 'like', '%Bulanan%')
                                 );
                             }),
                             'tahunan' => $query->whereHas('mous', function (Builder $mouQuery) use ($approvedCurrentMous) {
                                 $approvedCurrentMous($mouQuery)->whereHas(
                                     'categoryMou',
-                                    fn (Builder $categoryQuery) => $categoryQuery
-                                        ->where(fn (Builder $q) => $q
+                                    fn(Builder $categoryQuery) => $categoryQuery
+                                        ->where(fn(Builder $q) => $q
                                             ->where('name', 'like', '%SPT%')
                                             ->orWhere('name', 'like', '%Tahunan%'))
                                 );
                             }),
                             'kasus' => $query->where(function (Builder $caseQuery) use ($approvedCurrentMous) {
                                 $caseQuery
-                                    ->whereHas('caseProjects', fn (Builder $projectQuery) => $projectQuery
+                                    ->whereHas('caseProjects', fn(Builder $projectQuery) => $projectQuery
                                         ->where(function (Builder $dateQuery) use ($year) {
                                             $dateQuery
                                                 ->whereYear('created_at', $year)
@@ -363,8 +363,8 @@ class ClientResource extends Resource
                                     ->orWhereHas('mous', function (Builder $mouQuery) use ($approvedCurrentMous) {
                                         $approvedCurrentMous($mouQuery)->whereHas(
                                             'categoryMou',
-                                            fn (Builder $categoryQuery) => $categoryQuery
-                                                ->where(fn (Builder $q) => $q
+                                            fn(Builder $categoryQuery) => $categoryQuery
+                                                ->where(fn(Builder $q) => $q
                                                     ->where('name', 'like', '%SP2DK%')
                                                     ->orWhere('name', 'like', '%Pembetulan%')
                                                     ->orWhere('name', 'like', '%Pemeriksaan%')
@@ -380,8 +380,8 @@ class ClientResource extends Resource
                                 ->whereDoesntHave('mous', function (Builder $mouQuery) use ($approvedCurrentMous) {
                                     $approvedCurrentMous($mouQuery)->whereHas(
                                         'categoryMou',
-                                        fn (Builder $categoryQuery) => $categoryQuery
-                                            ->where(fn (Builder $q) => $q
+                                        fn(Builder $categoryQuery) => $categoryQuery
+                                            ->where(fn(Builder $q) => $q
                                                 ->where('name', 'like', '%Bulanan%')
                                                 ->orWhere('name', 'like', '%SPT%')
                                                 ->orWhere('name', 'like', '%Tahunan%')
@@ -418,7 +418,7 @@ class ClientResource extends Resource
                 Tables\Actions\Action::make('detail')
                     ->label('Detail')
                     ->icon('heroicon-o-eye')
-                    ->url(fn ($record) => "/admin/clients/{$record->id}/detail")
+                    ->url(fn($record) => "/admin/clients/{$record->id}/detail")
                     ->color('info'),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),
