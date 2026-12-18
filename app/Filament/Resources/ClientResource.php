@@ -242,8 +242,9 @@ class ClientResource extends Resource
                     ->formatStateUsing(fn ($state) => $state === 'pt' ? 'PT' : 'KKP'),
                 Tables\Columns\TextColumn::make('mou_service_types')
                     ->label('Jenis Layanan')
-                    ->getStateUsing(fn (Client $record) => $record->mou_service_types)
-                    ->formatStateUsing(fn ($state) => is_array($state) && $state ? implode(' · ', $state) : '-')
+                    ->getStateUsing(fn (Client $record) => $record->mou_service_types
+                        ? implode(' · ', $record->mou_service_types)
+                        : '-')
                     ->badge()
                     ->color(fn (Client $record) => match (true) {
                         in_array('Kasus', $record->mou_service_types, true) => 'warning',
