@@ -240,6 +240,18 @@ class ClientResource extends Resource
                     ->searchable()
                     ->alignCenter()
                     ->formatStateUsing(fn ($state) => $state === 'pt' ? 'PT' : 'KKP'),
+                Tables\Columns\TextColumn::make('mou_service_types')
+                    ->label('Jenis Layanan')
+                    ->getStateUsing(fn (Client $record) => $record->mou_service_types)
+                    ->formatStateUsing(fn ($state) => is_array($state) && $state ? implode(' · ', $state) : '-')
+                    ->badge()
+                    ->color(fn (Client $record) => match (true) {
+                        in_array('Kasus', $record->mou_service_types, true) => 'warning',
+                        in_array('Tahunan', $record->mou_service_types, true) => 'success',
+                        in_array('Bulanan', $record->mou_service_types, true) => 'info',
+                        default => 'gray',
+                    })
+                    ->searchable(false),
                 Tables\Columns\IconColumn::make('pph_25_reporting')
                     ->label('PPh 25 Reporting')
                     ->boolean()
@@ -297,6 +309,93 @@ class ClientResource extends Resource
                         'perseorangan' => 'Perseorangan',
                         'badan' => 'Badan',
                     ]),
+                Tables\Filters\SelectFilter::make('mou_service_type')
+                    ->label('Jenis Layanan')
+                    ->options([
+                        'bulanan' => 'Bulanan',
+                        'tahunan' => 'Tahunan',
+                        'kasus' => 'Kasus',
+                        'none' => 'Tanpa Layanan',
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $year = (int) now()->format('Y');
+
+                        $approvedCurrentMous = fn (Builder $mouQuery) => $mouQuery
+                            ->where('status', 'approved')
+                            ->where(function (Builder $yearQuery) use ($year) {
+                                $yearQuery
+                                    ->whereYear('approved_date', $year)
+                                    ->orWhere(function (Builder $fallbackQuery) use ($year) {
+                                        $fallbackQuery
+                                            ->whereNull('approved_date')
+                                            ->whereYear('start_date', $year);
+                                    });
+                            });
+
+                        return match ($data['value'] ?? null) {
+                            'bulanan' => $query->whereHas('mous', function (Builder $mouQuery) use ($approvedCurrentMous) {
+                                $approvedCurrentMous($mouQuery)->whereHas(
+                                    'categoryMou',
+                                    fn (Builder $categoryQuery) => $categoryQuery->where('name', 'like', '%Bulanan%')
+                                );
+                            }),
+                            'tahunan' => $query->whereHas('mous', function (Builder $mouQuery) use ($approvedCurrentMous) {
+                                $approvedCurrentMous($mouQuery)->whereHas(
+                                    'categoryMou',
+                                    fn (Builder $categoryQuery) => $categoryQuery
+                                        ->where(fn (Builder $q) => $q
+                                            ->where('name', 'like', '%SPT%')
+                                            ->orWhere('name', 'like', '%Tahunan%'))
+                                );
+                            }),
+                            'kasus' => $query->where(function (Builder $caseQuery) use ($approvedCurrentMous) {
+                                $caseQuery
+                                    ->whereHas('caseProjects', fn (Builder $projectQuery) => $projectQuery
+                                        ->where(function (Builder $dateQuery) use ($year) {
+                                            $dateQuery
+                                                ->whereYear('created_at', $year)
+                                                ->orWhereYear('case_date', $year)
+                                                ->orWhereYear('filling_drive', $year)
+                                                ->orWhereYear('report_date', $year)
+                                                ->orWhereYear('share_client_date', $year);
+                                        }))
+                                    ->orWhereHas('mous', function (Builder $mouQuery) use ($approvedCurrentMous) {
+                                        $approvedCurrentMous($mouQuery)->whereHas(
+                                            'categoryMou',
+                                            fn (Builder $categoryQuery) => $categoryQuery
+                                                ->where(fn (Builder $q) => $q
+                                                    ->where('name', 'like', '%SP2DK%')
+                                                    ->orWhere('name', 'like', '%Pembetulan%')
+                                                    ->orWhere('name', 'like', '%Pemeriksaan%')
+                                                    ->orWhere('name', 'like', '%Pemerikasaan%')
+                                                    ->orWhere('name', 'like', '%Restitusi%')
+                                                    ->orWhere('name', 'like', '%Keberatan%')
+                                                    ->orWhere('name', 'like', '%Konsultasi%'))
+                                        );
+                                    });
+                            }),
+                            'none' => $query
+                                ->whereDoesntHave('caseProjects')
+                                ->whereDoesntHave('mous', function (Builder $mouQuery) use ($approvedCurrentMous) {
+                                    $approvedCurrentMous($mouQuery)->whereHas(
+                                        'categoryMou',
+                                        fn (Builder $categoryQuery) => $categoryQuery
+                                            ->where(fn (Builder $q) => $q
+                                                ->where('name', 'like', '%Bulanan%')
+                                                ->orWhere('name', 'like', '%SPT%')
+                                                ->orWhere('name', 'like', '%Tahunan%')
+                                                ->orWhere('name', 'like', '%SP2DK%')
+                                                ->orWhere('name', 'like', '%Pembetulan%')
+                                                ->orWhere('name', 'like', '%Pemeriksaan%')
+                                                ->orWhere('name', 'like', '%Pemerikasaan%')
+                                                ->orWhere('name', 'like', '%Restitusi%')
+                                                ->orWhere('name', 'like', '%Keberatan%')
+                                                ->orWhere('name', 'like', '%Konsultasi%'))
+                                    );
+                                }),
+                            default => $query,
+                        };
+                    }),
                 Tables\Filters\SelectFilter::make('pph_25_reporting')
                     ->options([
                         true => 'Yes',
@@ -354,6 +453,11 @@ class ClientResource extends Resource
         return parent::getEloquentQuery()
             ->withoutGlobalScopes([
                 SoftDeletingScope::class,
+            ])
+            ->with([
+                'mous.categoryMou',
+                'caseProjects',
+                'staff',
             ]);
     }
 }

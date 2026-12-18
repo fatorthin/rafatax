@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Client extends Model
 {
@@ -80,6 +81,92 @@ class Client extends Model
     public function mous()
     {
         return $this->hasMany(MoU::class);
+    }
+
+    public function caseProjects(): HasMany
+    {
+        return $this->hasMany(CaseProject::class);
+    }
+
+    public function getMouServiceTypesAttribute(): array
+    {
+        $types = [];
+        $year = (int) now()->format('Y');
+
+        foreach ($this->mous as $mou) {
+            if ($mou->status !== 'approved') {
+                continue;
+            }
+
+            $mouYear = $mou->approved_date
+                ? (int) date('Y', strtotime($mou->approved_date))
+                : ($mou->start_date
+                    ? (int) date('Y', strtotime($mou->start_date))
+                    : ($mou->tahun_pajak ? (int) $mou->tahun_pajak : null));
+
+            if ($mouYear !== $year) {
+                continue;
+            }
+
+            $categoryName = mb_strtolower(trim((string) ($mou->categoryMou?->name ?? '')));
+
+            if (str_contains($categoryName, 'bulanan')) {
+                $types['Bulanan'] = 'Bulanan';
+            } elseif (str_contains($categoryName, 'spt') || str_contains($categoryName, 'tahunan')) {
+                $types['Tahunan'] = 'Tahunan';
+            } elseif ($this->isCaseCategory($categoryName)) {
+                $types['Kasus'] = 'Kasus';
+            }
+        }
+
+        if ($this->caseProjects->contains(fn (CaseProject $caseProject) => $this->isCaseProjectInCurrentYear($caseProject))) {
+            $types['Kasus'] = 'Kasus';
+        }
+
+        return array_values($types);
+    }
+
+    private function isCaseProjectInCurrentYear(CaseProject $caseProject): bool
+    {
+        $year = (int) now()->format('Y');
+        $dateFields = [
+            $caseProject->created_at,
+            $caseProject->case_date,
+            $caseProject->filling_drive,
+            $caseProject->report_date,
+            $caseProject->share_client_date,
+        ];
+
+        foreach ($dateFields as $date) {
+            if ($date && (int) date('Y', strtotime((string) $date)) === $year) {
+                return true;
+            }
+        }
+
+        if ($caseProject->mou_id) {
+            $mou = $this->mous->firstWhere('id', $caseProject->mou_id);
+
+            if ($mou && $mou->status === 'approved') {
+                $mouYear = $mou->approved_date
+                    ? (int) date('Y', strtotime($mou->approved_date))
+                    : ($mou->start_date ? (int) date('Y', strtotime($mou->start_date)) : null);
+
+                return $mouYear === $year;
+            }
+        }
+
+        return false;
+    }
+
+    private function isCaseCategory(string $categoryName): bool
+    {
+        return str_contains($categoryName, 'sp2dk')
+            || str_contains($categoryName, 'pembetulan')
+            || str_contains($categoryName, 'pemeriksaan')
+            || str_contains($categoryName, 'pemerikasaan')
+            || str_contains($categoryName, 'restitusi')
+            || str_contains($categoryName, 'keberatan')
+            || str_contains($categoryName, 'konsultasi');
     }
 
     public function staff(): BelongsToMany
