@@ -354,7 +354,7 @@ class ClientResource extends Resource
                                             ->orWhere('name', 'like', '%Tahunan%'))
                                 );
                             }),
-                            'kasus' => $query->where(function (Builder $caseQuery) use ($approvedCurrentMous) {
+                            'kasus' => $query->where(function (Builder $caseQuery) use ($approvedCurrentMous, $year) {
                                 $caseQuery
                                     ->whereHas('caseProjects', fn(Builder $projectQuery) => $projectQuery
                                         ->where(function (Builder $dateQuery) use ($year) {
