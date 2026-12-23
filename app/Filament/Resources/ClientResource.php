@@ -417,6 +417,11 @@ class ClientResource extends Resource
                         true => 'Yes',
                         false => 'No',
                     ]),
+                Tables\Filters\SelectFilter::make('case_reporting')
+                    ->options([
+                        true => 'Yes',
+                        false => 'No',
+                    ]),
                 Tables\Filters\TrashedFilter::make(),
             ])
             ->actions([
