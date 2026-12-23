@@ -71,13 +71,17 @@ class KelolaSaldoAwalEntitas extends Page
             ->whereNull('coa.deleted_at')
             ->select('coa.id', 'coa.code', 'coa.name', 'coa.group_coa_id', 'group_coas.name as group_name');
 
-        // Filter CoA Bank per entitas:
+        // Filter CoA Bank per entitas (kecuali periode Jan–Mar 2026: semua CoA dibuka):
         // PT: sembunyikan AO-102.2 (BCA 140), AO-102.3 (BCA 425), AO-102.5 (Mandiri)
         // KKP: per April (cut-off), sembunyikan AO-102.1, AO-102.2, AO-102.4, AO-102.5 (hanya AO-102.3 BCA 425)
-        if ($this->entity === 'PT') {
-            $query->whereNotIn('coa.code', ['AO-102.2', 'AO-102.3', 'AO-102.5']);
-        } elseif ($this->entity === 'KKP') {
-            $query->whereNotIn('coa.code', ['AO-102.1', 'AO-102.2', 'AO-102.4', 'AO-102.5']);
+        $isJanToMar2026 = $this->year === 2026 && in_array($this->month, [1, 2, 3], true);
+
+        if (! $isJanToMar2026) {
+            if ($this->entity === 'PT') {
+                $query->whereNotIn('coa.code', ['AO-102.2', 'AO-102.3', 'AO-102.5']);
+            } elseif ($this->entity === 'KKP') {
+                $query->whereNotIn('coa.code', ['AO-102.1', 'AO-102.2', 'AO-102.4', 'AO-102.5']);
+            }
         }
 
         $coas = $query->orderBy('coa.group_coa_id')
