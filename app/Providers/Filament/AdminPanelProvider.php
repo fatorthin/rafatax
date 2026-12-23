@@ -16,6 +16,7 @@ use App\Filament\Resources\UserResource;
 use App\Filament\Widgets\ApprovedMouMonthlyChartWidget;
 use App\Filament\Widgets\ClientStats;
 use App\Filament\Widgets\CreatedInvoiceMonthlyChartWidget;
+use App\Filament\Widgets\NewClientMonthlyChartWidget;
 use App\Filament\Widgets\InvoiceStats;
 use App\Filament\Widgets\MouStats;
 use App\Http\Middleware\AdminAccessMiddleware;
@@ -63,6 +64,7 @@ class AdminPanelProvider extends PanelProvider
                 ApprovedMouMonthlyChartWidget::class,
                 CreatedInvoiceMonthlyChartWidget::class,
                 ClientStats::class,
+                NewClientMonthlyChartWidget::class,
                 \App\Filament\Widgets\PiutangCategoryMouOverviewWidget::class,
                 \App\Filament\Widgets\FinancialKpiOverviewWidget::class,
                 \App\Filament\Widgets\FinancialComparisonChartWidget::class,

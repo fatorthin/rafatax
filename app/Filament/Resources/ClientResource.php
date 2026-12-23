@@ -291,6 +291,11 @@ class ClientResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                Tables\Filters\Filter::make('new_this_month')
+                    ->label('Client Baru Bulan Ini')
+                    ->query(fn(Builder $query): Builder => $query
+                        ->whereYear('created_at', now()->year)
+                        ->whereMonth('created_at', now()->month)),
                 Tables\Filters\SelectFilter::make('status')
                     ->label('Status')
                     ->options([
