@@ -68,4 +68,16 @@ return [
         'npm_path' => env('BROWSERSHOT_NPM_PATH'),
     ],
 
+    // Read-only integration API for Daily Report Konsultan Pajak
+    'daily_report_integration' => [
+        'token' => env('DAILY_REPORT_API_TOKEN'),
+        'previous_token' => env('DAILY_REPORT_API_PREVIOUS_TOKEN'),
+        'allowed_ips' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('DAILY_REPORT_ALLOWED_IPS', ''))
+        ))),
+        'rate_limit_per_minute' => (int) env('DAILY_REPORT_RATE_LIMIT', 60),
+        'require_https' => filter_var(env('DAILY_REPORT_REQUIRE_HTTPS', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
 ];
