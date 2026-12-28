@@ -2,6 +2,7 @@
 
 namespace App\Filament\App\Resources;
 
+use App\Filament\Resources\ClientResource as AdminClientResource;
 use Filament\Forms;
 use Filament\Tables;
 use App\Models\Client;
@@ -145,16 +146,7 @@ class ClientResource extends Resource
 
                         $set('code', sprintf('%s-%03d', $prefix, $number));
                     }),
-                Forms\Components\Select::make('status')
-                    ->label('Status')
-                    ->options([
-                        'active' => 'Active',
-                        'inactive' => 'Inactive',
-                        'pending' => 'Pending',
-                        'batal' => 'Batal'
-                    ])
-                    ->default('pending')
-                    ->required(),
+                ...AdminClientResource::statusFormFields(),
                 Forms\Components\Select::make('staff')
                     ->label('Staff Penanggung Jawab')
                     ->relationship('staff', 'name') // 'staff' adalah nama relasi, 'name' adalah kolom yang ditampilkan
@@ -254,6 +246,7 @@ class ClientResource extends Resource
                     ->searchable()
                     ->badge()
                     ->color(fn($state) => $state === 'active' ? 'success' : 'danger'),
+                AdminClientResource::inactiveDateTableColumn(),
                 Tables\Columns\TextColumn::make('staff.name')
                     ->label('Staff')
                     ->searchable()

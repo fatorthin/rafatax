@@ -92,6 +92,7 @@ class ClientController extends Controller
             'ppn_reporting' => 'nullable|string|max:255',
             'spt_reporting' => 'nullable|string|max:255',
             'status' => 'nullable|string|max:255',
+            'inactive_date' => 'nullable|date',
             'type' => 'nullable|string|max:255',
         ]);
 
@@ -144,6 +145,7 @@ class ClientController extends Controller
             'ppn_reporting' => 'nullable|string|max:255',
             'spt_reporting' => 'nullable|string|max:255',
             'status' => 'nullable|string|max:255',
+            'inactive_date' => 'nullable|date',
             'type' => 'nullable|string|max:255',
         ]);
 

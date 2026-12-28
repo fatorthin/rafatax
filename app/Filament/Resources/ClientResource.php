@@ -143,16 +143,7 @@ class ClientResource extends Resource
 
                         $set('code', sprintf('%s-%03d', $prefix, $number));
                     }),
-                Forms\Components\Select::make('status')
-                    ->label('Status')
-                    ->options([
-                        'active' => 'Active',
-                        'inactive' => 'Inactive',
-                        'pending' => 'Pending',
-                        'batal' => 'Batal',
-                    ])
-                    ->default('pending')
-                    ->required(),
+                ...static::statusFormFields(),
                 Forms\Components\Select::make('staff')
                     ->label('Staff Penanggung Jawab')
                     ->relationship('staff', 'name') // 'staff' adalah nama relasi, 'name' adalah kolom yang ditampilkan
@@ -282,6 +273,7 @@ class ClientResource extends Resource
                     ->searchable()
                     ->badge()
                     ->color(fn($state) => $state === 'active' ? 'success' : 'danger'),
+                static::inactiveDateTableColumn(),
                 Tables\Columns\TextColumn::make('staff.name')
                     ->label('Staff')
                     ->searchable()
@@ -442,6 +434,65 @@ class ClientResource extends Resource
                     Tables\Actions\RestoreBulkAction::make(),
                 ]),
             ]);
+    }
+
+    /**
+     * Build shared status and conditional inactive date form fields.
+     *
+     * @return array<int, Forms\Components\Component>
+     */
+    public static function statusFormFields(): array
+    {
+        return [
+            Forms\Components\Select::make('status')
+                ->label('Status')
+                ->options([
+                    'active' => 'Active',
+                    'inactive' => 'Inactive',
+                    'pending' => 'Pending',
+                    'batal' => 'Batal',
+                ])
+                ->default('pending')
+                ->required()
+                ->live()
+                ->afterStateUpdated(function (Forms\Set $set, ?string $state): void {
+                    if ($state !== 'inactive') {
+                        $set('inactive_date', null);
+                    }
+                }),
+            Forms\Components\DatePicker::make('inactive_date')
+                ->label('Tanggal Inactive')
+                ->native(false)
+                ->displayFormat('d/m/Y')
+                ->visible(fn (Forms\Get $get): bool => $get('status') === 'inactive')
+                ->required(fn (Forms\Get $get): bool => $get('status') === 'inactive')
+                ->dehydrateStateUsing(fn (Forms\Get $get, mixed $state): mixed => $get('status') === 'inactive' ? $state : null),
+        ];
+    }
+
+    /**
+     * Build shared table column for client inactive date.
+     */
+    public static function inactiveDateTableColumn(): Tables\Columns\TextColumn
+    {
+        return Tables\Columns\TextColumn::make('inactive_date')
+            ->label('Tanggal Inactive')
+            ->date('d/m/Y')
+            ->sortable()
+            ->placeholder('-')
+            ->toggleable(isToggledHiddenByDefault: true);
+    }
+
+    /**
+     * Build shared infolist entry for client inactive date.
+     */
+    public static function inactiveDateInfolistEntry(): \Filament\Infolists\Components\TextEntry
+    {
+        return \Filament\Infolists\Components\TextEntry::make('inactive_date')
+            ->label('Tanggal Inactive')
+            ->date('d F Y')
+            ->weight('bold')
+            ->visible(fn (?Client $record): bool => $record?->status === 'inactive' || filled($record?->inactive_date));
     }
 
     public static function getRelations(): array

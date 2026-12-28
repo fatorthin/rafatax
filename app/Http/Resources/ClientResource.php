@@ -33,6 +33,7 @@ class ClientResource extends JsonResource
             'ppn_reporting' => $this->ppn_reporting,
             'spt_reporting' => $this->spt_reporting,
             'status' => $this->status,
+            'inactive_date' => $this->inactive_date?->toDateString(),
             'type' => $this->type,
 
             // Relationships

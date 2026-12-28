@@ -32,8 +32,22 @@ class Client extends Model
         'spt_reporting',
         'case_reporting',
         'status',
+        'inactive_date',
         'type',
     ];
+
+    protected $casts = [
+        'inactive_date' => 'date',
+    ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $client): void {
+            if ($client->status !== 'inactive') {
+                $client->inactive_date = null;
+            }
+        });
+    }
 
     public const GRADES = [
         'E1' => 'E1',

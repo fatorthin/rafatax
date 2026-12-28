@@ -10,6 +10,7 @@ use Filament\Resources\Pages\Page;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
 use App\Filament\App\Resources\ClientResource;
+use App\Filament\Resources\ClientResource as AdminClientResource;
 use Filament\Infolists\Components\Section;
 use Filament\Infolists\Components\Fieldset;
 use Filament\Infolists\Components\TextEntry;
@@ -108,6 +109,7 @@ class ClientDetail extends Page implements HasInfolists, HasTable
                                 'pending' => 'Pending',
                                 'batal' => 'Batal',
                             }),
+                        AdminClientResource::inactiveDateInfolistEntry(),
                         Fieldset::make('Laporan Pajak Klien')
                             ->schema([
                                 TextEntry::make('pph_25_reporting')

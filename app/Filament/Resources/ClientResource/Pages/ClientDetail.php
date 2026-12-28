@@ -109,6 +109,7 @@ class ClientDetail extends Page implements HasInfolists, HasTable
                                 'pending' => 'Pending',
                                 'batal' => 'Batal',
                             }),
+                        ClientResource::inactiveDateInfolistEntry(),
                         Fieldset::make('Laporan Pajak Klien')
                             ->schema([
                                 TextEntry::make('pph_25_reporting')

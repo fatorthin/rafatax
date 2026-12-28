@@ -43,7 +43,8 @@ class ClientExporter
             'P1' => 'PPN Reporting',
             'Q1' => 'SPT Tahunan Reporting',
             'R1' => 'Status',
-            'S1' => 'Staff Penanggung Jawab',
+            'S1' => 'Tanggal Inactive',
+            'T1' => 'Staff Penanggung Jawab',
         ];
 
         // Set headers
@@ -73,10 +74,10 @@ class ClientExporter
             ],
         ];
 
-        $sheet->getStyle('A1:S1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A1:T1')->applyFromArray($headerStyle);
 
         // Auto-size columns
-        foreach (range('A', 'S') as $col) {
+        foreach (range('A', 'T') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 
@@ -104,10 +105,11 @@ class ClientExporter
             $sheet->setCellValue('P' . $row, $client->ppn_reporting ? 'Ya' : 'Tidak');
             $sheet->setCellValue('Q' . $row, $client->spt_reporting ? 'Ya' : 'Tidak');
             $sheet->setCellValue('R' . $row, ucfirst($client->status ?? 'active'));
+            $sheet->setCellValue('S' . $row, $client->inactive_date?->format('d/m/Y') ?? '-');
 
             // Get staff names
             $staffNames = $client->staff->pluck('name')->join(', ');
-            $sheet->setCellValue('S' . $row, $staffNames);
+            $sheet->setCellValue('T' . $row, $staffNames);
 
             // Style data rows
             $dataStyle = [
@@ -122,18 +124,18 @@ class ClientExporter
                 ],
             ];
 
-            $sheet->getStyle('A' . $row . ':S' . $row)->applyFromArray($dataStyle);
+            $sheet->getStyle('A' . $row . ':T' . $row)->applyFromArray($dataStyle);
 
             // Center align untuk beberapa kolom
             $sheet->getStyle('J' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle('K' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle('L' . $row . ':R' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle('L' . $row . ':S' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
             $row++;
         }
 
         // Auto filter
-        $sheet->setAutoFilter('A1:S' . ($row - 1));
+        $sheet->setAutoFilter('A1:T' . ($row - 1));
 
         // Freeze first row
         $sheet->freezePane('A2');
