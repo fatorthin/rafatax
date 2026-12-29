@@ -6,7 +6,6 @@ use App\Models\Coa;
 use App\Models\MoU;
 use App\Models\CaseProject;
 use App\Models\ChecklistMou;
-use App\Jobs\SendMouWhatsapp;
 use Carbon\Carbon;
 use Filament\Actions;
 use Filament\Actions\ActionGroup;
@@ -499,8 +498,8 @@ class ListCostMou extends Page implements HasTable, HasForms, HasInfolists
                     $phone = '62' . $phone;
                 }
 
-                SendMouWhatsapp::dispatch(
-                    $this->mou->id,
+                app(\App\Services\WhatsappDeliveryService::class)->sendMou(
+                    $this->mou,
                     $phone,
                     (bool) ($data['with_signature'] ?? true)
                 );

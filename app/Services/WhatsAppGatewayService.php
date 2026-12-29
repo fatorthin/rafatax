@@ -512,6 +512,8 @@ class WhatsAppGatewayService
      * Kirim dokumen via URL publik
      * Jika gateway tidak dapat mendownload URL langsung, fungsi ini otomatis
      * mendownload ke temporary file dan mengirimkannya via multipart upload.
+     *
+     * Kunci 'delivery' bernilai 'link' jika yang terkirim hanya tautan, bukan PDF.
      */
     public function sendDocumentUrl(string $phone, string $url, string $caption = ''): array
     {
@@ -537,6 +539,7 @@ class WhatsAppGatewayService
                     'success' => true,
                     'status' => true,
                     'message' => 'Dokumen berhasil terkirim via URL',
+                    'delivery' => 'document',
                     'data' => $response->json(),
                 ];
             }
@@ -583,7 +586,7 @@ class WhatsAppGatewayService
         $fallbackMsg .= "🔗 " . $url . "\n\n";
         $fallbackMsg .= "Terima kasih.";
 
-        return $this->sendMessage($cleanPhone, $fallbackMsg);
+        return array_merge($this->sendMessage($cleanPhone, $fallbackMsg), ['delivery' => 'link']);
     }
 
     /**

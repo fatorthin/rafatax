@@ -4,7 +4,9 @@ namespace App\Jobs;
 
 use App\Http\Controllers\InvoicePrintController;
 use App\Models\Invoice;
+use App\Models\WhatsappDeliveryLog;
 use App\Services\WhatsAppGatewayService;
+use App\Jobs\Concerns\TracksWhatsappDelivery;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -16,6 +18,7 @@ use Illuminate\Support\Facades\Log;
 class SendInvoiceWhatsapp implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels, Batchable;
+    use TracksWhatsappDelivery;
 
     public int $tries = 3;
 
@@ -37,8 +40,10 @@ class SendInvoiceWhatsapp implements ShouldQueue
     public function __construct(
         public int $invoiceId,
         public string $phone,
-        public ?string $recipientName = null
+        public ?string $recipientName = null,
+        ?int $deliveryLogId = null
     ) {
+        $this->deliveryLogId = $deliveryLogId;
         $this->onQueue('whatsapp');
     }
 
@@ -47,12 +52,25 @@ class SendInvoiceWhatsapp implements ShouldQueue
      */
     public function handle(WhatsAppGatewayService $whatsAppService): void
     {
+        $log = $this->deliveryLog();
+        $log?->update(['attempts' => $this->attempts()]);
+
         $invoice = Invoice::with(['mou.client', 'memo', 'client'])->find($this->invoiceId);
 
         if (!$invoice) {
             Log::warning('SendInvoiceWhatsapp: Invoice not found', [
                 'invoice_id' => $this->invoiceId,
             ]);
+            $log?->update([
+                'status' => WhatsappDeliveryLog::STATUS_FAILED,
+                'error_message' => 'Invoice tidak ditemukan atau sudah dihapus.',
+            ]);
+            return;
+        }
+
+        // Percobaan sebelumnya sudah sampai ke klien, jangan kirim dua kali.
+        if ($log?->isDelivered()) {
+            $this->markAsSent($invoice);
             return;
         }
 
@@ -119,18 +137,13 @@ class SendInvoiceWhatsapp implements ShouldQueue
                 $baseUrl = 'https://keu.rafatax.id';
             }
 
-            $documentUrl = "{$baseUrl}/invoices/{$invoice->id}/document/{$filename}";
+            $documentUrl = "{$baseUrl}/invoices/{$invoice->id}/document/{$filename}?v=" . time();
             if ($this->recipientName) {
-                $documentUrl .= '?recipient=' . urlencode($this->recipientName);
+                $documentUrl .= '&recipient=' . urlencode($this->recipientName);
             }
 
             // 1. Send greeting/intro caption text
-            $msgResult = $whatsAppService->sendMessage($phone, $caption);
-            Log::info('SendInvoiceWhatsapp: Text caption sent', [
-                'invoice_id' => $invoice->id,
-                'phone' => $phone,
-                'result' => $msgResult,
-            ]);
+            $this->sendCaption($whatsAppService, $log, $phone, $caption);
 
             // 2. Pre-generate and cache PDF so public route serves instantly
             try {
@@ -144,55 +157,29 @@ class SendInvoiceWhatsapp implements ShouldQueue
                 $pdf->save($cacheDir . '/' . $filename);
                 Log::info('SendInvoiceWhatsapp: PDF pre-rendered and cached', ['filename' => $filename]);
             } catch (\Throwable $e) {
+                // Jangan sampai PDF lama di cache terkirim dengan data yang sudah berubah.
+                @unlink(storage_path('app/public/invoices') . '/' . $filename);
                 Log::warning('SendInvoiceWhatsapp: Pre-render PDF notice (will stream dynamically): ' . $e->getMessage());
             }
 
             // 3. Send PDF Document via Wablas URL endpoint (/v2/send-document)
-            $docResult = $whatsAppService->sendDocumentUrl($phone, $documentUrl, $filename);
-            Log::info('SendInvoiceWhatsapp: Document URL sent to Wablas', [
+            // Dipakai jika PDF gagal terkirim
+            $fallbackMessage = "📄 *INVOICE TAGIHAN*\n\n";
+            $fallbackMessage .= "Invoice No: {$invoiceNumber} dapat diunduh melalui tautan berikut:\n\n";
+            $fallbackMessage .= "🔗 {$documentUrl}\n\n";
+            $fallbackMessage .= "Terima kasih.\nAdmin Rafatax Consulting";
+
+            $delivered = $this->sendPdfOrLink($whatsAppService, $log, $phone, $documentUrl, $filename, $fallbackMessage);
+
+            if ($delivered) {
+                $this->markAsSent($invoice);
+            }
+
+            Log::info('SendInvoiceWhatsapp: finished', [
                 'invoice_id' => $invoice->id,
                 'phone' => $phone,
-                'url' => $documentUrl,
-                'result' => $docResult,
+                'delivered' => $delivered,
             ]);
-
-            $docSuccess = isset($docResult['success']) && $docResult['success'] === true;
-
-            if ($docSuccess) {
-                $invoice->update([
-                    'is_send_invoice' => true,
-                    'send_invoice_date' => now()->toDateString(),
-                ]);
-
-                Log::info('SendInvoiceWhatsapp: Invoice successfully sent via WhatsApp URL delivery', [
-                    'invoice_id' => $invoice->id,
-                    'phone' => $phone,
-                ]);
-            } else {
-                Log::warning('SendInvoiceWhatsapp: Wablas sendDocumentUrl failed, sending fallback direct link message', [
-                    'invoice_id' => $invoice->id,
-                    'phone' => $phone,
-                    'result' => $docResult,
-                ]);
-
-                // Fallback: Kirim direct link via text message
-                $fallbackMessage = "📄 *INVOICE TAGIHAN*\n\n";
-                $fallbackMessage .= "Invoice No: {$invoiceNumber} dapat diunduh melalui tautan berikut:\n\n";
-                $fallbackMessage .= "🔗 {$documentUrl}\n\n";
-                $fallbackMessage .= "Terima kasih.\nAdmin Rafatax Consulting";
-
-                $whatsAppService->sendMessage($phone, $fallbackMessage);
-
-                $invoice->update([
-                    'is_send_invoice' => true,
-                    'send_invoice_date' => now()->toDateString(),
-                ]);
-
-                Log::info('SendInvoiceWhatsapp: Invoice sent via fallback direct link', [
-                    'invoice_id' => $invoice->id,
-                    'phone' => $phone,
-                ]);
-            }
         } catch (\Throwable $e) {
             Log::error('SendInvoiceWhatsapp: Exception during job processing', [
                 'invoice_id' => $invoice->id,
@@ -230,5 +217,13 @@ class SendInvoiceWhatsapp implements ShouldQueue
         }
 
         return '';
+    }
+
+    private function markAsSent(Invoice $invoice): void
+    {
+        $invoice->update([
+            'is_send_invoice' => true,
+            'send_invoice_date' => now()->toDateString(),
+        ]);
     }
 }

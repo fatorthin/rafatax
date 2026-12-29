@@ -4,7 +4,9 @@ namespace App\Jobs;
 
 use App\Http\Controllers\MouPrintViewController;
 use App\Models\MoU;
+use App\Models\WhatsappDeliveryLog;
 use App\Services\WhatsAppGatewayService;
+use App\Jobs\Concerns\TracksWhatsappDelivery;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -16,6 +18,7 @@ use Illuminate\Support\Facades\Log;
 class SendMouWhatsapp implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels, Batchable;
+    use TracksWhatsappDelivery;
 
     public int $tries = 3;
 
@@ -37,8 +40,10 @@ class SendMouWhatsapp implements ShouldQueue
     public function __construct(
         public int $mouId,
         public string $phone,
-        public bool $withSignature = true
+        public bool $withSignature = true,
+        ?int $deliveryLogId = null
     ) {
+        $this->deliveryLogId = $deliveryLogId;
         $this->onQueue('whatsapp');
     }
 
@@ -47,12 +52,25 @@ class SendMouWhatsapp implements ShouldQueue
      */
     public function handle(WhatsAppGatewayService $whatsAppService): void
     {
+        $log = $this->deliveryLog();
+        $log?->update(['attempts' => $this->attempts()]);
+
         $mou = MoU::with(['client', 'categoryMou'])->find($this->mouId);
 
         if (!$mou) {
             Log::warning('SendMouWhatsapp: MoU not found', [
                 'mou_id' => $this->mouId,
             ]);
+            $log?->update([
+                'status' => WhatsappDeliveryLog::STATUS_FAILED,
+                'error_message' => 'MoU tidak ditemukan atau sudah dihapus.',
+            ]);
+            return;
+        }
+
+        // Percobaan sebelumnya sudah sampai ke klien, jangan kirim dua kali.
+        if ($log?->isDelivered()) {
+            $this->markAsSent($mou);
             return;
         }
 
@@ -99,15 +117,10 @@ class SendMouWhatsapp implements ShouldQueue
             }
 
             $sigParam = $this->withSignature ? '1' : '0';
-            $documentUrl = "{$baseUrl}/mou/{$mou->id}/document/{$filename}?with_signature={$sigParam}";
+            $documentUrl = "{$baseUrl}/mou/{$mou->id}/document/{$filename}?with_signature={$sigParam}&v=" . time();
 
             // 1. Send greeting/intro caption text
-            $msgResult = $whatsAppService->sendMessage($phone, $caption);
-            Log::info('SendMouWhatsapp: Text caption sent', [
-                'mou_id' => $mou->id,
-                'phone' => $phone,
-                'result' => $msgResult,
-            ]);
+            $this->sendCaption($whatsAppService, $log, $phone, $caption);
 
             // 2. Pre-generate and cache PDF so public route serves instantly (10ms)
             try {
@@ -121,56 +134,30 @@ class SendMouWhatsapp implements ShouldQueue
                 $pdf->save($cacheDir . '/' . $filename);
                 Log::info('SendMouWhatsapp: PDF pre-rendered and cached', ['filename' => $filename]);
             } catch (\Throwable $e) {
+                // Jangan sampai PDF lama di cache terkirim dengan data yang sudah berubah.
+                @unlink(storage_path('app/public/mous') . '/' . $filename);
                 Log::warning('SendMouWhatsapp: Pre-render PDF notice (will stream dynamically): ' . $e->getMessage());
             }
 
             // 3. Send PDF Document via Wablas URL endpoint (/v2/send-document)
-            $docResult = $whatsAppService->sendDocumentUrl($phone, $documentUrl, $filename);
-            Log::info('SendMouWhatsapp: Document URL sent to Wablas', [
+            // Dipakai jika PDF gagal terkirim
+            $fallbackMessage = "📄 *DRAFT MOU KERJASAMA*\n\n";
+            $fallbackMessage .= "Dokumen MoU No: {$mouNumber} dapat diunduh melalui tautan berikut:\n\n";
+            $fallbackMessage .= "🔗 {$documentUrl}\n\n";
+            $fallbackMessage .= "Mohon dipelajari dan ditandatangani sebagai bukti persetujuan.\n";
+            $fallbackMessage .= "Terima kasih.\nAdmin Rafatax Consulting";
+
+            $delivered = $this->sendPdfOrLink($whatsAppService, $log, $phone, $documentUrl, $filename, $fallbackMessage);
+
+            if ($delivered) {
+                $this->markAsSent($mou);
+            }
+
+            Log::info('SendMouWhatsapp: finished', [
                 'mou_id' => $mou->id,
                 'phone' => $phone,
-                'url' => $documentUrl,
-                'result' => $docResult,
+                'delivered' => $delivered,
             ]);
-
-            $docSuccess = isset($docResult['success']) && $docResult['success'] === true;
-
-            if ($docSuccess) {
-                $mou->update([
-                    'is_send_mou' => true,
-                    'send_mou_date' => now()->toDateString(),
-                ]);
-
-                Log::info('SendMouWhatsapp: MoU successfully sent via WhatsApp URL delivery', [
-                    'mou_id' => $mou->id,
-                    'phone' => $phone,
-                ]);
-            } else {
-                Log::warning('SendMouWhatsapp: Wablas sendDocumentUrl failed, sending fallback direct link message', [
-                    'mou_id' => $mou->id,
-                    'phone' => $phone,
-                    'result' => $docResult,
-                ]);
-
-                // Fallback: Kirim direct link via text message
-                $fallbackMessage = "📄 *DRAFT MOU KERJASAMA*\n\n";
-                $fallbackMessage .= "Dokumen MoU No: {$mouNumber} dapat diunduh melalui tautan berikut:\n\n";
-                $fallbackMessage .= "🔗 {$documentUrl}\n\n";
-                $fallbackMessage .= "Mohon dipelajari dan ditandatangani sebagai bukti persetujuan.\n";
-                $fallbackMessage .= "Terima kasih.\nAdmin Rafatax Consulting";
-
-                $whatsAppService->sendMessage($phone, $fallbackMessage);
-
-                $mou->update([
-                    'is_send_mou' => true,
-                    'send_mou_date' => now()->toDateString(),
-                ]);
-
-                Log::info('SendMouWhatsapp: MoU sent via fallback direct link', [
-                    'mou_id' => $mou->id,
-                    'phone' => $phone,
-                ]);
-            }
         } catch (\Throwable $e) {
             Log::error('SendMouWhatsapp: Exception during job processing', [
                 'mou_id' => $mou->id,
@@ -179,5 +166,13 @@ class SendMouWhatsapp implements ShouldQueue
             ]);
             throw $e;
         }
+    }
+
+    private function markAsSent(MoU $mou): void
+    {
+        $mou->update([
+            'is_send_mou' => true,
+            'send_mou_date' => now()->toDateString(),
+        ]);
     }
 }

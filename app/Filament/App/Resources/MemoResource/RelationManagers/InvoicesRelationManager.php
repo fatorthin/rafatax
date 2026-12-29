@@ -351,7 +351,7 @@ class InvoicesRelationManager extends RelationManager
                             }
 
                             // Dispatch background job for fast URL-based delivery
-                            \App\Jobs\SendInvoiceWhatsapp::dispatch($record->id, $phone, $recipientName);
+                            app(\App\Services\WhatsappDeliveryService::class)->sendInvoice($record, $phone, $recipientName);
 
                             \Filament\Notifications\Notification::make()
                                 ->title('Pengiriman Dijadwalkan')

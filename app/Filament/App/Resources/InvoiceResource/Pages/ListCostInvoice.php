@@ -228,7 +228,7 @@ class ListCostInvoice extends Page implements HasTable, HasForms, HasInfolists
                         }
 
                         // Dispatch background job for fast URL-based delivery
-                        \App\Jobs\SendInvoiceWhatsapp::dispatch($this->invoice->id, $phone, $recipientName);
+                        app(\App\Services\WhatsappDeliveryService::class)->sendInvoice($this->invoice, $phone, $recipientName);
 
                         \Filament\Notifications\Notification::make()
                             ->title('Pengiriman Dijadwalkan')

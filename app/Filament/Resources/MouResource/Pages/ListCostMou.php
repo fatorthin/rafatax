@@ -5,7 +5,6 @@ namespace App\Filament\Resources\MouResource\Pages;
 use App\Models\Coa;
 use App\Models\MoU;
 use App\Models\CaseProject;
-use App\Jobs\SendMouWhatsapp;
 use Filament\Actions;
 use Filament\Support\RawJs;
 use App\Models\Invoice;
@@ -550,8 +549,8 @@ class ListCostMou extends Page implements HasTable, HasForms, HasInfolists
             $phone = '62' . $phone;
         }
 
-        SendMouWhatsapp::dispatch(
-            $this->mou->id,
+        app(\App\Services\WhatsappDeliveryService::class)->sendMou(
+            $this->mou,
             $phone,
             (bool) ($data['with_signature'] ?? true)
         );

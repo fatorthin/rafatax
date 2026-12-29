@@ -3,7 +3,6 @@
 namespace App\Filament\App\Resources\MouResource\Widgets;
 
 use App\Filament\App\Resources\InvoiceResource;
-use App\Jobs\SendInvoiceWhatsapp;
 use App\Models\CashReport;
 use App\Models\ChecklistMou;
 use App\Models\CostListInvoice;
@@ -193,7 +192,7 @@ class MouInvoicesTable extends BaseWidget
                                 ?? optional($record->memo)->tipe_klien;
 
                             // Dispatch background job for fast URL-based delivery
-                            SendInvoiceWhatsapp::dispatch($record->id, $phone);
+                            app(\App\Services\WhatsappDeliveryService::class)->sendInvoice($record, $phone);
 
                             Notification::make()
                                 ->title('Pengiriman Dijadwalkan')

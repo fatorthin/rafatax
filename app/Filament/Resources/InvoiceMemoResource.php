@@ -3,7 +3,6 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\InvoiceMemoResource\Pages;
-use App\Jobs\SendInvoiceWhatsapp;
 use App\Models\CashReport;
 use App\Models\Coa;
 use App\Models\CostListInvoice;
@@ -565,7 +564,7 @@ class InvoiceMemoResource extends Resource
                             : ($memo?->nama_klien ?: $memo?->instansi_klien);
 
                         // Dispatch background job for fast URL-based delivery
-                        SendInvoiceWhatsapp::dispatch($record->id, $phone, $recipientName);
+                        app(\App\Services\WhatsappDeliveryService::class)->sendInvoice($record, $phone, $recipientName);
 
                         Notification::make()
                             ->title('Pengiriman Dijadwalkan')
