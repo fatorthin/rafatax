@@ -289,6 +289,7 @@
                             'cash_receipt'  => 'fa-money-bill-wave',
                             'pph23_invoice' => 'fa-receipt',
                             'pph23_checked' => 'fa-clipboard-check',
+                            'mou_cancel'    => 'fa-ban',
                             default         => 'fa-tag'
                         };
 
@@ -297,6 +298,7 @@
                             'cash_receipt'  => 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
                             'pph23_invoice' => 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
                             'pph23_checked' => 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
+                            'mou_cancel'    => 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
                             default         => 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300'
                         };
                     @endphp
@@ -397,6 +399,7 @@
                                     'cash_receipt'  => 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
                                     'pph23_invoice' => 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border-amber-200 dark:border-amber-800',
                                     'pph23_checked' => 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 border-purple-200 dark:border-purple-800',
+                                    'mou_cancel'    => 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
                                     default         => 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                                 };
                             @endphp

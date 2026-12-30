@@ -1049,6 +1049,59 @@ class NeracaLajurPiutangController extends Controller
             }
         }
 
+        // 5. Pembatalan MoU (DR: AO-208.x / CR: AO-103.x) — logika sama dengan JurnalPendapatanService::getMouCancellationForJP
+        $cancelQuery = \DB::table('mous as m')
+            ->leftJoin('clients as c', 'c.id', '=', 'm.client_id')
+            ->whereNull('m.deleted_at')
+            ->where('m.status', 'approved')
+            ->where('m.cancel_mou_amount', '>', 0)
+            ->whereBetween('m.tgl_cancel_mou', [$startDate, $endDate . ' 23:59:59'])
+            ->select(['m.id', 'm.mou_number', 'm.type', 'm.category_mou_id', 'm.cancel_mou_amount', 'm.tgl_cancel_mou', 'c.company_name as client_name']);
+
+        if (in_array($entity, ['pt', 'kkp'], true)) {
+            $cancelQuery->where('m.type', $entity);
+        }
+
+        foreach ($cancelQuery->get() as $mou) {
+            $piutangCoaId = \DB::table('cost_list_mous')
+                ->where('mou_id', $mou->id)
+                ->whereNull('deleted_at')
+                ->whereIn('coa_id', $piutangCoaIds)
+                ->value('coa_id') ?: match ($mou->category_mou_id) {
+                    1, 2    => 182,
+                    3, 4    => 188,
+                    5       => 183,
+                    6       => 184,
+                    7       => 187,
+                    8       => 186,
+                    default => 188,
+                };
+            $belumCoaId = \App\Services\JurnalPendapatanService::getBelumDiterimaCoaId($piutangCoaId);
+
+            $include = !$coa
+                || ($type === 'debit' && $belumCoaId == $coa->id)
+                || ($type === 'kredit' && $piutangCoaId == $coa->id);
+
+            if ($include) {
+                $transactions[] = [
+                    'id'               => 'moucancel-' . $mou->id,
+                    'source'           => 'mou_cancel',
+                    'source_label'     => 'Pembatalan MoU',
+                    'transaction_date' => $mou->tgl_cancel_mou,
+                    'ref_number'       => $mou->mou_number,
+                    'client_name'      => $mou->client_name ?: '-',
+                    'description'      => 'Pembatalan MoU ' . $mou->mou_number,
+                    'amount'           => (float) $mou->cancel_mou_amount,
+                    'debit_coa_code'   => $coas->get($belumCoaId)->code ?? '-',
+                    'debit_coa_name'   => $coas->get($belumCoaId)->name ?? '-',
+                    'credit_coa_code'  => $coas->get($piutangCoaId)->code ?? '-',
+                    'credit_coa_name'  => $coas->get($piutangCoaId)->name ?? '-',
+                    'entity'           => strtoupper($mou->type ?? 'KKP'),
+                    'invoice_id'       => null,
+                ];
+            }
+        }
+
         // Summary by Source
         $summaryBySource = [];
         $sourceLabels = [
@@ -1056,6 +1109,7 @@ class NeracaLajurPiutangController extends Controller
             'cash_receipt'  => 'Penerimaan Kas/Bank',
             'pph23_invoice' => 'PPh 23 Invoice',
             'pph23_checked' => 'PPh 23 Bukti Potong',
+            'mou_cancel'    => 'Pembatalan MoU',
         ];
 
         $trxCollection = collect($transactions);
