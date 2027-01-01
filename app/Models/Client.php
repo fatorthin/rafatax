@@ -28,6 +28,7 @@ class Client extends Model
         'pph_23_reporting',
         'pph_21_reporting',
         'pph_4_reporting',
+        'pph_final_omset_reporting',
         'ppn_reporting',
         'spt_reporting',
         'case_reporting',

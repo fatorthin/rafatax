@@ -35,6 +35,7 @@ class ClientIntegrationResource extends JsonResource
             'pph_23_reporting' => (bool) $this->pph_23_reporting,
             'pph_21_reporting' => (bool) $this->pph_21_reporting,
             'pph_4_reporting' => (bool) $this->pph_4_reporting,
+            'pph_final_omset_reporting' => (bool) $this->pph_final_omset_reporting,
             'ppn_reporting' => (bool) $this->ppn_reporting,
             'spt_reporting' => (bool) $this->spt_reporting,
             'case_reporting' => (bool) $this->case_reporting,

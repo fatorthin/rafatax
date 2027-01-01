@@ -168,7 +168,10 @@ class ClientResource extends Resource
                             ->label('PPh Pasal 21/Basil Reporting'),
                         Forms\Components\Toggle::make('pph_4_reporting')
                             ->default(false)
-                            ->label('PPh Pasal 4 Reporting'),
+                            ->label('PPh Final Unifikasi Reporting'),
+                        Forms\Components\Toggle::make('pph_final_omset_reporting')
+                            ->default(false)
+                            ->label('PPh Final Omset Reporting'),
                         Forms\Components\Toggle::make('ppn_reporting')
                             ->default(false)
                             ->label('PPN Reporting'),
@@ -231,7 +234,11 @@ class ClientResource extends Resource
                     ->boolean()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\IconColumn::make('pph_4_reporting')
-                    ->label('PPh 4 Reporting')
+                    ->label('PPh Final Unifikasi Reporting')
+                    ->boolean()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\IconColumn::make('pph_final_omset_reporting')
+                    ->label('PPh Final Omset Reporting')
                     ->boolean()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\IconColumn::make('ppn_reporting')

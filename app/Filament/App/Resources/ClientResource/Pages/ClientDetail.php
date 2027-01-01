@@ -128,7 +128,12 @@ class ClientDetail extends Page implements HasInfolists, HasTable
                                     ->formatStateUsing(fn(bool $state): string
                                     => $state ? 'Ya' : 'Tidak'),
                                 TextEntry::make('pph_4_reporting')
-                                    ->label('PPH Pasal 4')
+                                    ->label('PPH Final Unifikasi')
+                                    ->weight('bold')
+                                    ->formatStateUsing(fn(bool $state): string
+                                    => $state ? 'Ya' : 'Tidak'),
+                                TextEntry::make('pph_final_omset_reporting')
+                                    ->label('PPH Final Omset')
                                     ->weight('bold')
                                     ->formatStateUsing(fn(bool $state): string
                                     => $state ? 'Ya' : 'Tidak'),
