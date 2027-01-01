@@ -73,6 +73,7 @@ trait BuildsIntegrationSchema
             $table->boolean('pph_23_reporting')->default(false);
             $table->boolean('pph_21_reporting')->default(false);
             $table->boolean('pph_4_reporting')->default(false);
+            $table->boolean('pph_final_omset_reporting')->default(false);
             $table->boolean('ppn_reporting')->default(false);
             $table->boolean('spt_reporting')->default(false);
             $table->boolean('case_reporting')->default(false);
