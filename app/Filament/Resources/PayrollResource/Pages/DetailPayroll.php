@@ -43,7 +43,7 @@ class DetailPayroll extends Page implements HasTable
 
     public function getTitle(): string
     {
-        return 'Detail Payroll - '.$this->record->name;
+        return 'Detail Payroll - ' . $this->record->name;
     }
 
     /**
@@ -100,7 +100,7 @@ class DetailPayroll extends Page implements HasTable
      */
     public static function formatCurrency($value)
     {
-        return 'Rp '.number_format((int) $value, 0, ',', '.');
+        return 'Rp ' . number_format((int) $value, 0, ',', '.');
     }
 
     public function infolist(Infolist $infolist): Infolist
@@ -115,16 +115,16 @@ class DetailPayroll extends Page implements HasTable
                         TextEntry::make('created_at')->label('Dibuat')->dateTime('d-m-Y H:i'),
                         TextEntry::make('total_sick')
                             ->label('Total Sakit')
-                            ->state(fn () => (int) PayrollDetail::where('payroll_id', $this->record->id)->sum('sick_leave_count')),
+                            ->state(fn() => (int) PayrollDetail::where('payroll_id', $this->record->id)->sum('sick_leave_count')),
                         TextEntry::make('total_halfday')
                             ->label('Total Halfday')
-                            ->state(fn () => (int) PayrollDetail::where('payroll_id', $this->record->id)->sum('halfday_count')),
+                            ->state(fn() => (int) PayrollDetail::where('payroll_id', $this->record->id)->sum('halfday_count')),
                         TextEntry::make('total_leave')
                             ->label('Total Ijin/Alfa')
-                            ->state(fn () => (int) PayrollDetail::where('payroll_id', $this->record->id)->sum('leave_count')),
+                            ->state(fn() => (int) PayrollDetail::where('payroll_id', $this->record->id)->sum('leave_count')),
                         TextEntry::make('total_cuti')
                             ->label('Total Cuti')
-                            ->state(fn () => (int) PayrollDetail::where('payroll_id', $this->record->id)->sum('cuti_count')),
+                            ->state(fn() => (int) PayrollDetail::where('payroll_id', $this->record->id)->sum('cuti_count')),
                         TextEntry::make('grand_total_salary')
                             ->label('Total Gaji Dibayar')
                             ->state(function () {
@@ -140,7 +140,7 @@ class DetailPayroll extends Page implements HasTable
                                     return $d->salary + $d->bonus_position + $d->bonus_transport + $d->bonus_pulsa + $d->bonus_competency + $bonusLembur + $bonusVisitSolo + $bonusVisitLuar + $d->bonus_lain - $d->cut_bpjs_kesehatan - $d->cut_bpjs_ketenagakerjaan - $d->cut_lain - $d->cut_hutang - $cutSakit - $cutHalfday - $cutIjin;
                                 });
 
-                                return 'Rp '.number_format($sum, 0, ',', '.');
+                                return 'Rp ' . number_format($sum, 0, ',', '.');
                             }),
                     ])->columns(3),
             ]);
@@ -196,7 +196,7 @@ class DetailPayroll extends Page implements HasTable
                 ->label('Export Excel')
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('success')
-                ->url(fn () => route('exports.payroll.excel', ['payroll' => $this->record->id]))
+                ->url(fn() => route('exports.payroll.excel', ['payroll' => $this->record->id]))
                 ->openUrlInNewTab(false),
             Actions\Action::make('cut_off')
                 ->label('Cut Off Payroll')
@@ -313,32 +313,31 @@ class DetailPayroll extends Page implements HasTable
             ->columns([
                 TextColumn::make('index')
                     ->label('No')
-                    ->state(fn ($record, $rowLoop) => $rowLoop->iteration)
+                    ->state(fn($record, $rowLoop) => $rowLoop->iteration)
                     ->alignCenter()
                     ->sortable(),
 
                 TextColumn::make('staff.name')
                     ->label('Nama Staff')
-                    ->getStateUsing(fn ($record) => $record->staff_id ? $record->staff->name : $record->nama_non_staff)
-                    ->sticky()
+                    ->getStateUsing(fn($record) => $record->staff_id ? $record->staff->name : $record->nama_non_staff)
                     ->sortable()
                     ->searchable(),
 
                 TextColumn::make('salary')
                     ->label('Gaji Pokok')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd()
                     ->sortable(),
 
                 TextColumn::make('bonus_position')
                     ->label('TUNJAB')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd()
                     ->sortable(),
 
                 TextColumn::make('bonus_competency')
                     ->label('TUNKOMP')
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd()
                     ->sortable(),
 
@@ -369,8 +368,8 @@ class DetailPayroll extends Page implements HasTable
 
                 TextColumn::make('bonus_lembur')
                     ->label('Bonus Lembur')
-                    ->getStateUsing(fn ($record) => $record->overtime_count * $record->overtime_multiplier)
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->getStateUsing(fn($record) => $record->overtime_count * $record->overtime_multiplier)
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd()
                     ->sortable(),
 
@@ -378,29 +377,29 @@ class DetailPayroll extends Page implements HasTable
                     ->label('T. Solo')
                     ->alignCenter()
                     ->sortable()
-                    ->visible(fn () => PayrollDetail::where('payroll_id', $this->record->id)->sum('visit_solo_count') > 0),
+                    ->visible(fn() => PayrollDetail::where('payroll_id', $this->record->id)->sum('visit_solo_count') > 0),
 
                 TextColumn::make('visit_luar_solo_count')
                     ->label('T. Luar Solo')
                     ->alignCenter()
                     ->sortable()
-                    ->visible(fn () => PayrollDetail::where('payroll_id', $this->record->id)->sum('visit_luar_solo_count') > 0),
+                    ->visible(fn() => PayrollDetail::where('payroll_id', $this->record->id)->sum('visit_luar_solo_count') > 0),
 
                 TextColumn::make('bonus_visit_solo')
                     ->label('Bonus Visit Solo')
-                    ->getStateUsing(fn ($record) => $record->visit_solo_count * 10000)
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->getStateUsing(fn($record) => $record->visit_solo_count * 10000)
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd()
                     ->sortable()
-                    ->visible(fn () => PayrollDetail::where('payroll_id', $this->record->id)->sum('visit_solo_count') > 0),
+                    ->visible(fn() => PayrollDetail::where('payroll_id', $this->record->id)->sum('visit_solo_count') > 0),
 
                 TextColumn::make('bonus_visit_luar')
                     ->label('Bonus Visit Luar')
-                    ->getStateUsing(fn ($record) => $record->visit_luar_solo_count * 15000)
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->getStateUsing(fn($record) => $record->visit_luar_solo_count * 15000)
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd()
                     ->sortable()
-                    ->visible(fn () => PayrollDetail::where('payroll_id', $this->record->id)->sum('visit_luar_solo_count') > 0),
+                    ->visible(fn() => PayrollDetail::where('payroll_id', $this->record->id)->sum('visit_luar_solo_count') > 0),
 
                 TextInputColumn::make('bonus_transport')
                     ->label('Tunjangan Transport')
@@ -434,22 +433,22 @@ class DetailPayroll extends Page implements HasTable
 
                 TextColumn::make('cut_sakit')
                     ->label('Pot. Sakit')
-                    ->getStateUsing(fn ($record) => $record->sick_leave_count * 0.5 * $record->salary / 25)
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->getStateUsing(fn($record) => $record->sick_leave_count * 0.5 * $record->salary / 25)
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd()
                     ->sortable(),
 
                 TextColumn::make('cut_tengah_hari')
                     ->label('Pot. Tengah Hari')
-                    ->getStateUsing(fn ($record) => $record->halfday_count * 0.5 * $record->salary / 25)
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->getStateUsing(fn($record) => $record->halfday_count * 0.5 * $record->salary / 25)
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd()
                     ->sortable(),
 
                 TextColumn::make('cut_ijin')
                     ->label('Pot. Ijin')
-                    ->getStateUsing(fn ($record) => $record->leave_count * $record->salary / 25)
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->getStateUsing(fn($record) => $record->leave_count * $record->salary / 25)
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd()
                     ->sortable(),
 
@@ -467,22 +466,22 @@ class DetailPayroll extends Page implements HasTable
 
                 TextColumn::make('total_bonus')
                     ->label('Total Bonus')
-                    ->getStateUsing(fn ($record) => ($record->overtime_count * $record->overtime_multiplier) + ($record->visit_solo_count * 10000) + ($record->visit_luar_solo_count * 15000) + $record->bonus_lain + $record->bonus_transport + $record->bonus_pulsa)
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->getStateUsing(fn($record) => ($record->overtime_count * $record->overtime_multiplier) + ($record->visit_solo_count * 10000) + ($record->visit_luar_solo_count * 15000) + $record->bonus_lain + $record->bonus_transport + $record->bonus_pulsa)
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd()
                     ->sortable(),
 
                 TextColumn::make('total_cut')
                     ->label('Total Pot.')
-                    ->getStateUsing(fn ($record) => $record->cut_bpjs_kesehatan + $record->cut_bpjs_ketenagakerjaan + $record->cut_lain + $record->cut_hutang + ($record->sick_leave_count * 0.5 * $record->salary / 25) + ($record->halfday_count * 0.5 * $record->salary / 25) + ($record->leave_count * $record->salary / 25))
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->getStateUsing(fn($record) => $record->cut_bpjs_kesehatan + $record->cut_bpjs_ketenagakerjaan + $record->cut_lain + $record->cut_hutang + ($record->sick_leave_count * 0.5 * $record->salary / 25) + ($record->halfday_count * 0.5 * $record->salary / 25) + ($record->leave_count * $record->salary / 25))
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd()
                     ->sortable(),
 
                 TextColumn::make('total_salary')
                     ->label('Total Salary')
-                    ->getStateUsing(fn ($record) => $record->salary + $record->bonus_position + $record->bonus_competency + $record->bonus_transport + $record->bonus_pulsa + ($record->overtime_count * $record->overtime_multiplier) + ($record->visit_solo_count * 10000) + ($record->visit_luar_solo_count * 15000) + $record->bonus_lain - $record->cut_bpjs_kesehatan - $record->cut_bpjs_ketenagakerjaan - $record->cut_lain - $record->cut_hutang - ($record->sick_leave_count * 0.5 * $record->salary / 25) - ($record->halfday_count * 0.5 * $record->salary / 25) - ($record->leave_count * $record->salary / 25))
-                    ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.'))
+                    ->getStateUsing(fn($record) => $record->salary + $record->bonus_position + $record->bonus_competency + $record->bonus_transport + $record->bonus_pulsa + ($record->overtime_count * $record->overtime_multiplier) + ($record->visit_solo_count * 10000) + ($record->visit_luar_solo_count * 15000) + $record->bonus_lain - $record->cut_bpjs_kesehatan - $record->cut_bpjs_ketenagakerjaan - $record->cut_lain - $record->cut_hutang - ($record->sick_leave_count * 0.5 * $record->salary / 25) - ($record->halfday_count * 0.5 * $record->salary / 25) - ($record->leave_count * $record->salary / 25))
+                    ->formatStateUsing(fn($state) => number_format($state, 0, ',', '.'))
                     ->alignEnd()
                     ->sortable()
                     ->summarize(
@@ -494,7 +493,7 @@ class DetailPayroll extends Page implements HasTable
                                     return $record->salary + $record->bonus_position + $record->bonus_competency + $record->bonus_transport + $record->bonus_pulsa + ($record->overtime_count * $record->overtime_multiplier) + ($record->visit_solo_count * 10000) + ($record->visit_luar_solo_count * 15000) + $record->bonus_lain - $record->cut_bpjs_kesehatan - $record->cut_bpjs_ketenagakerjaan - $record->cut_lain - $record->cut_hutang - ($record->sick_leave_count * 0.5 * $record->salary / 25) - ($record->halfday_count * 0.5 * $record->salary / 25) - ($record->leave_count * $record->salary / 25);
                                 });
 
-                                return 'Rp '.number_format($total, 0, ',', '.');
+                                return 'Rp ' . number_format($total, 0, ',', '.');
                             })
                     ),
             ])
@@ -506,7 +505,7 @@ class DetailPayroll extends Page implements HasTable
                     ->label('Edit')
                     ->icon('heroicon-o-pencil')
                     ->color('primary')
-                    ->fillForm(fn ($record) => [
+                    ->fillForm(fn($record) => [
                         'salary' => $record->salary,
                         'bonus_position' => $record->bonus_position,
                         'bonus_competency' => $record->bonus_competency,
@@ -715,7 +714,7 @@ class DetailPayroll extends Page implements HasTable
                             }),
                     ])
 
-                    ->modalHeading(fn ($record) => 'Edit Payroll Gaji - '.($record->staff_id ? $record->staff->name : $record->nama_non_staff))
+                    ->modalHeading(fn($record) => 'Edit Payroll Gaji - ' . ($record->staff_id ? $record->staff->name : $record->nama_non_staff))
                     ->modalSubmitActionLabel('Simpan')
                     ->action(function ($record, array $data) {
                         $record->update($data);
@@ -730,7 +729,7 @@ class DetailPayroll extends Page implements HasTable
                 Action::make('slip_pdf')
                     ->label('Slip PDF')
                     ->icon('heroicon-o-document-text')
-                    ->url(fn ($record) => route('exports.payroll.payslip', ['detail' => $record->id]))
+                    ->url(fn($record) => route('exports.payroll.payslip', ['detail' => $record->id]))
                     ->openUrlInNewTab(false),
 
                 Action::make('send_whatsapp_pdf')
@@ -739,18 +738,18 @@ class DetailPayroll extends Page implements HasTable
                     ->color('info')
                     ->requiresConfirmation()
                     ->modalHeading('Kirim Slip Gaji PDF via WhatsApp')
-                    ->modalDescription(fn ($record) => 'Apakah Anda yakin ingin mengirim slip gaji PDF untuk '.($record->staff_id ? $record->staff->name : $record->nama_non_staff).' ke nomor '.($record->staff_id ? $record->staff->phone : $record->no_wa_non_staff).'?')
+                    ->modalDescription(fn($record) => 'Apakah Anda yakin ingin mengirim slip gaji PDF untuk ' . ($record->staff_id ? $record->staff->name : $record->nama_non_staff) . ' ke nomor ' . ($record->staff_id ? $record->staff->phone : $record->no_wa_non_staff) . '?')
                     ->modalSubmitActionLabel('Kirim PDF')
                     ->action(function ($record) {
                         SendPayslipPdf::dispatch($record->id);
 
                         Notification::make()
                             ->title('Pengiriman Dijadwalkan')
-                            ->body('Slip gaji PDF untuk '.($record->staff_id ? $record->staff->name : $record->nama_non_staff).' akan dikirim via WhatsApp di background.')
+                            ->body('Slip gaji PDF untuk ' . ($record->staff_id ? $record->staff->name : $record->nama_non_staff) . ' akan dikirim via WhatsApp di background.')
                             ->success()
                             ->send();
                     })
-                    ->visible(fn ($record) => ! empty($record->staff_id ? $record->staff->phone : $record->no_wa_non_staff)),
+                    ->visible(fn($record) => ! empty($record->staff_id ? $record->staff->phone : $record->no_wa_non_staff)),
             ], position: ActionsPosition::BeforeCells);
     }
 }
