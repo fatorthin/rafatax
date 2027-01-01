@@ -320,6 +320,7 @@ class DetailPayroll extends Page implements HasTable
                 TextColumn::make('staff.name')
                     ->label('Nama Staff')
                     ->getStateUsing(fn ($record) => $record->staff_id ? $record->staff->name : $record->nama_non_staff)
+                    ->sticky()
                     ->sortable()
                     ->searchable(),
 
