@@ -39,6 +39,8 @@ class ClientIntegrationController extends Controller
         'pph_21_reporting',
         'pph_4_reporting',
         'pph_final_omset_reporting',
+        'pph_final_lainnya_reporting',
+        'pph_22_reporting',
         'ppn_reporting',
         'spt_reporting',
         'case_reporting',

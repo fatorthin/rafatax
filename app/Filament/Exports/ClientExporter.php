@@ -41,11 +41,13 @@ class ClientExporter
             'N1' => 'PPh 21 Reporting',
             'O1' => 'PPh Final Unifikasi Reporting',
             'P1' => 'PPh Final Omset Reporting',
-            'Q1' => 'PPN Reporting',
-            'R1' => 'SPT Tahunan Reporting',
-            'S1' => 'Status',
-            'T1' => 'Tanggal Inactive',
-            'U1' => 'Staff Penanggung Jawab',
+            'Q1' => 'PPh Final Lainnya Reporting',
+            'R1' => 'PPh 22 Reporting',
+            'S1' => 'PPN Reporting',
+            'T1' => 'SPT Tahunan Reporting',
+            'U1' => 'Status',
+            'V1' => 'Tanggal Inactive',
+            'W1' => 'Staff Penanggung Jawab',
         ];
 
         // Set headers
@@ -75,10 +77,10 @@ class ClientExporter
             ],
         ];
 
-        $sheet->getStyle('A1:U1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A1:W1')->applyFromArray($headerStyle);
 
         // Auto-size columns
-        foreach (range('A', 'U') as $col) {
+        foreach (range('A', 'W') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 
@@ -104,14 +106,16 @@ class ClientExporter
             $sheet->setCellValue('N' . $row, $client->pph_21_reporting ? 'Ya' : 'Tidak');
             $sheet->setCellValue('O' . $row, $client->pph_4_reporting ? 'Ya' : 'Tidak');
             $sheet->setCellValue('P' . $row, $client->pph_final_omset_reporting ? 'Ya' : 'Tidak');
-            $sheet->setCellValue('Q' . $row, $client->ppn_reporting ? 'Ya' : 'Tidak');
-            $sheet->setCellValue('R' . $row, $client->spt_reporting ? 'Ya' : 'Tidak');
-            $sheet->setCellValue('S' . $row, ucfirst($client->status ?? 'active'));
-            $sheet->setCellValue('T' . $row, $client->inactive_date?->format('d/m/Y') ?? '-');
+            $sheet->setCellValue('Q' . $row, $client->pph_final_lainnya_reporting ? 'Ya' : 'Tidak');
+            $sheet->setCellValue('R' . $row, $client->pph_22_reporting ? 'Ya' : 'Tidak');
+            $sheet->setCellValue('S' . $row, $client->ppn_reporting ? 'Ya' : 'Tidak');
+            $sheet->setCellValue('T' . $row, $client->spt_reporting ? 'Ya' : 'Tidak');
+            $sheet->setCellValue('U' . $row, ucfirst($client->status ?? 'active'));
+            $sheet->setCellValue('V' . $row, $client->inactive_date?->format('d/m/Y') ?? '-');
 
             // Get staff names
             $staffNames = $client->staff->pluck('name')->join(', ');
-            $sheet->setCellValue('U' . $row, $staffNames);
+            $sheet->setCellValue('W' . $row, $staffNames);
 
             // Style data rows
             $dataStyle = [
@@ -126,18 +130,18 @@ class ClientExporter
                 ],
             ];
 
-            $sheet->getStyle('A' . $row . ':U' . $row)->applyFromArray($dataStyle);
+            $sheet->getStyle('A' . $row . ':W' . $row)->applyFromArray($dataStyle);
 
             // Center align untuk beberapa kolom
             $sheet->getStyle('J' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle('K' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle('L' . $row . ':T' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle('L' . $row . ':V' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
             $row++;
         }
 
         // Auto filter
-        $sheet->setAutoFilter('A1:U' . ($row - 1));
+        $sheet->setAutoFilter('A1:W' . ($row - 1));
 
         // Freeze first row
         $sheet->freezePane('A2');

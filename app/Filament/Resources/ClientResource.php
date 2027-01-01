@@ -169,6 +169,12 @@ class ClientResource extends Resource
                         Forms\Components\Toggle::make('pph_final_omset_reporting')
                             ->default(false)
                             ->label('PPh Final Omset Reporting'),
+                        Forms\Components\Toggle::make('pph_final_lainnya_reporting')
+                            ->default(false)
+                            ->label('PPh Final Lainnya Reporting'),
+                        Forms\Components\Toggle::make('pph_22_reporting')
+                            ->default(false)
+                            ->label('PPh Pasal 22 Reporting'),
                         Forms\Components\Toggle::make('ppn_reporting')
                             ->default(false)
                             ->label('PPN Reporting'),
@@ -266,6 +272,14 @@ class ClientResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\IconColumn::make('pph_final_omset_reporting')
                     ->label('PPh Final Omset Reporting')
+                    ->boolean()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\IconColumn::make('pph_final_lainnya_reporting')
+                    ->label('PPh Final Lainnya Reporting')
+                    ->boolean()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\IconColumn::make('pph_22_reporting')
+                    ->label('PPh 22 Reporting')
                     ->boolean()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\IconColumn::make('ppn_reporting')

@@ -106,6 +106,8 @@ Untuk `GET /clients/{clientId}`, parameter yang didukung adalah `include_deleted
       "pph_21_reporting": false,
       "pph_4_reporting": false,
       "pph_final_omset_reporting": false,
+      "pph_final_lainnya_reporting": false,
+      "pph_22_reporting": false,
       "ppn_reporting": false,
       "spt_reporting": true,
       "case_reporting": false,
@@ -186,7 +188,8 @@ class FinanceClientSyncService
         'id', 'code', 'company_name', 'address', 'email', 'phone',
         'owner_name', 'owner_role', 'contact_person', 'jenis_wp', 'grade',
         'pph_25_reporting', 'pph_23_reporting', 'pph_21_reporting',
-        'pph_4_reporting', 'pph_final_omset_reporting', 'ppn_reporting',
+        'pph_4_reporting', 'pph_final_omset_reporting',
+        'pph_final_lainnya_reporting', 'pph_22_reporting', 'ppn_reporting',
         'spt_reporting', 'case_reporting',
         'status', 'type', 'deleted_at', 'created_at', 'updated_at',
     ];

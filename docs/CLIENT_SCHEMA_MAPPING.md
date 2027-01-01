@@ -32,6 +32,8 @@
 | `pph_21_reporting` | `tinyint(1)` | NO | — | `'0'` | Ya | **EXPOSE** | Flag rekonsiliasi. Aktif `true`: 168 klien. |
 | `pph_4_reporting` | `tinyint(1)` | NO | — | `'0'` | Ya | **EXPOSE** | PPh Final Unifikasi Reporting. Aktif `true`: 102 klien. |
 | `pph_final_omset_reporting` | `tinyint(1)` | NO | — | `'0'` | Ya | **EXPOSE** | PPh Final Omset Reporting. |
+| `pph_final_lainnya_reporting` | `tinyint(1)` | NO | — | `'0'` | Ya | **EXPOSE** | PPh Final Lainnya Reporting. |
+| `pph_22_reporting` | `tinyint(1)` | NO | — | `'0'` | Ya | **EXPOSE** | PPh Pasal 22 Reporting. |
 | `ppn_reporting` | `tinyint(1)` | NO | — | `'0'` | Ya | **EXPOSE** | Flag rekonsiliasi. Aktif `true`: 71 klien. |
 | `spt_reporting` | `tinyint(1)` | NO | — | `'0'` | Ya | **EXPOSE** | Flag rekonsiliasi. Aktif `true`: 451 klien. |
 | `case_reporting` | `tinyint(1)` | NO | — | `'0'` | Ya | **EXPOSE** | Kolom baru (Dec 2026). Aktif `true`: 0 klien. **Belum ada di `ClientResource` API lama.** |
@@ -65,6 +67,8 @@ Query Eloquent pada API integrasi **wajib** memakai `select([...])` eksplisit se
     'pph_21_reporting',
     'pph_4_reporting',
     'pph_final_omset_reporting',
+    'pph_final_lainnya_reporting',
+    'pph_22_reporting',
     'ppn_reporting',
     'spt_reporting',
     'case_reporting',

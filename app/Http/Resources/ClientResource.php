@@ -31,6 +31,8 @@ class ClientResource extends JsonResource
             'pph_21_reporting' => $this->pph_21_reporting,
             'pph_4_reporting' => $this->pph_4_reporting,
             'pph_final_omset_reporting' => $this->pph_final_omset_reporting,
+            'pph_final_lainnya_reporting' => $this->pph_final_lainnya_reporting,
+            'pph_22_reporting' => $this->pph_22_reporting,
             'ppn_reporting' => $this->ppn_reporting,
             'spt_reporting' => $this->spt_reporting,
             'status' => $this->status,

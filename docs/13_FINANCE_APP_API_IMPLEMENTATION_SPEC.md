@@ -20,10 +20,10 @@ Not in scope: write access to clients/MoUs; NPWP or taxpayer document contents; 
 
 ### 3.1 Known `clients` fields
 
-The source `clients` table sample contains: `id`, `code`, `company_name`, `address`, `email`, `phone`, `owner_name`, `owner_role`, `contact_person`, `npwp`, `jenis_wp`, `grade`, `pph_25_reporting`, `pph_23_reporting`, `pph_21_reporting`, `pph_4_reporting`, `pph_final_omset_reporting`, `ppn_reporting`, `spt_reporting`, `case_reporting`, `status`, `type`, `deleted_at`, `created_at`, `updated_at`.
+The source `clients` table sample contains: `id`, `code`, `company_name`, `address`, `email`, `phone`, `owner_name`, `owner_role`, `contact_person`, `npwp`, `jenis_wp`, `grade`, `pph_25_reporting`, `pph_23_reporting`, `pph_21_reporting`, `pph_4_reporting`, `pph_final_omset_reporting`, `pph_final_lainnya_reporting`, `pph_22_reporting`, `ppn_reporting`, `spt_reporting`, `case_reporting`, `status`, `type`, `deleted_at`, `created_at`, `updated_at`.
 
 Expose this allow-list:
-- `id`, `code`, `company_name`, `address`, `email`, `phone`, `owner_name`, `owner_role`, `contact_person`, `jenis_wp`, `grade`, `pph_25_reporting`, `pph_23_reporting`, `pph_21_reporting`, `pph_4_reporting`, `pph_final_omset_reporting`, `ppn_reporting`, `spt_reporting`, `case_reporting`, `status`, `type`, `deleted_at`, `created_at`, `updated_at`.
+- `id`, `code`, `company_name`, `address`, `email`, `phone`, `owner_name`, `owner_role`, `contact_person`, `jenis_wp`, `grade`, `pph_25_reporting`, `pph_23_reporting`, `pph_21_reporting`, `pph_4_reporting`, `pph_final_omset_reporting`, `pph_final_lainnya_reporting`, `pph_22_reporting`, `ppn_reporting`, `spt_reporting`, `case_reporting`, `status`, `type`, `deleted_at`, `created_at`, `updated_at`.
 
 **Never expose `npwp` to this integration.** Daily Report must discard unapproved additional fields. Confirm `clients.id` immutability and whether `code` is unique; use `clients.id` as external identity, not name/code.
 
@@ -81,6 +81,8 @@ Return stable order (e.g. updated_at then primary key), explicit `has_more`, `ne
     "pph_21_reporting": 0,
     "pph_4_reporting": 0,
     "pph_final_omset_reporting": 0,
+    "pph_final_lainnya_reporting": 0,
+    "pph_22_reporting": 0,
     "ppn_reporting": 0,
     "spt_reporting": 1,
     "case_reporting": 0,

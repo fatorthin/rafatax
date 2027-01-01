@@ -40,6 +40,8 @@ class ClientIntegrationApiTest extends TestCase
             'pph_21_reporting' => 1,
             'pph_4_reporting' => 0,
             'pph_final_omset_reporting' => 1,
+            'pph_final_lainnya_reporting' => 1,
+            'pph_22_reporting' => 0,
             'ppn_reporting' => 1,
             'spt_reporting' => 1,
             'case_reporting' => 0,
@@ -76,6 +78,8 @@ class ClientIntegrationApiTest extends TestCase
             'pph_21_reporting',
             'pph_4_reporting',
             'pph_final_omset_reporting',
+            'pph_final_lainnya_reporting',
+            'pph_22_reporting',
             'ppn_reporting',
             'spt_reporting',
             'case_reporting',
@@ -91,6 +95,8 @@ class ClientIntegrationApiTest extends TestCase
         $this->assertTrue($item['pph_21_reporting']);
         $this->assertFalse($item['pph_4_reporting']);
         $this->assertTrue($item['pph_final_omset_reporting']);
+        $this->assertTrue($item['pph_final_lainnya_reporting']);
+        $this->assertFalse($item['pph_22_reporting']);
         $this->assertTrue($item['ppn_reporting']);
         $this->assertTrue($item['spt_reporting']);
         $this->assertFalse($item['case_reporting']);
