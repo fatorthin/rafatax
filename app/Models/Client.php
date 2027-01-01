@@ -136,7 +136,7 @@ class Client extends Model
             }
         }
 
-        if ($this->caseProjects->contains(fn (CaseProject $caseProject) => $this->isCaseProjectInCurrentYear($caseProject))) {
+        if ($this->caseProjects->contains(fn(CaseProject $caseProject) => $this->isCaseProjectInCurrentYear($caseProject))) {
             $types['Kasus'] = 'Kasus';
         }
 
