@@ -103,6 +103,17 @@ class DetailPayroll extends Page implements HasTable
         return 'Rp ' . number_format((int) $value, 0, ',', '.');
     }
 
+    /**
+     * Atribut agar kolom tetap terlihat saat tabel discroll horizontal
+     */
+    private static function stickyColumn(int $left, int $width, bool $isLast = false): array
+    {
+        return [
+            'class' => 'payroll-sticky' . ($isLast ? ' payroll-sticky-last' : ''),
+            'style' => "left: {$left}px; width: {$width}px; min-width: {$width}px; max-width: {$width}px;",
+        ];
+    }
+
     public function infolist(Infolist $infolist): Infolist
     {
         return $infolist
@@ -315,13 +326,16 @@ class DetailPayroll extends Page implements HasTable
                     ->label('No')
                     ->state(fn($record, $rowLoop) => $rowLoop->iteration)
                     ->alignCenter()
-                    ->sortable(),
+                    ->extraHeaderAttributes(self::stickyColumn(left: 0, width: 60))
+                    ->extraCellAttributes(self::stickyColumn(left: 0, width: 60)),
 
                 TextColumn::make('staff.name')
                     ->label('Nama Staff')
                     ->getStateUsing(fn($record) => $record->staff_id ? $record->staff->name : $record->nama_non_staff)
                     ->sortable()
-                    ->searchable(),
+                    ->searchable()
+                    ->extraHeaderAttributes(self::stickyColumn(left: 60, width: 200, isLast: true))
+                    ->extraCellAttributes(self::stickyColumn(left: 60, width: 200, isLast: true)),
 
                 TextColumn::make('salary')
                     ->label('Gaji Pokok')
